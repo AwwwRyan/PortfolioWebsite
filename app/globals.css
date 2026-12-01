@@ -1,26 +1,167 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --paper: #f1f2ee;
+  --surface: #ffffff;
+  --ink: #0b0f0c;
+  --muted: #5f665f;
+  --rule: #d6dbd3;
+  --accent: #1e7a46;
+  --warn: #8a5f00; /* spec #B07A00 is 3.3:1 on paper; nudged for AA */
+  --grid-line: #e2e6df;
+  --grid-dot: #bac4bb;
+
+  --term-bg: #0b0f0c;
+  --term-border: transparent;
+  --term-pane: #111915;
+  --term-hl: #18261e;
+  --term-text: #e4ebe6;
+  --term-muted: #73887c; /* spec #6E8377 is 4.4:1 on pane; nudged for AA */
+  --term-ghost: #3e4f45;
+  --term-prompt: #3ddc84;
+  --term-amber: #f5b400;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --paper: #0b0f0c;
+  --surface: #111915;
+  --ink: #e6ece7;
+  --muted: #8b998f;
+  --rule: #22302a;
+  --accent: #3ddc84;
+  --warn: #f5b400;
+  --grid-line: #162019;
+  --grid-dot: #2c3b32;
+  --term-bg: #060907;
+  --term-border: var(--rule);
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-accent: var(--accent);
+  --color-warn: var(--warn);
+  --color-term-bg: var(--term-bg);
+  --color-term-border: var(--term-border);
+  --color-term-pane: var(--term-pane);
+  --color-term-hl: var(--term-hl);
+  --color-term-text: var(--term-text);
+  --color-term-muted: var(--term-muted);
+  --color-term-ghost: var(--term-ghost);
+  --color-term-prompt: var(--term-prompt);
+  --color-term-amber: var(--term-amber);
+
+  --font-display: var(--font-bricolage);
+  --font-sans: var(--font-instrument);
+  --font-mono: var(--font-martian);
+  --font-dot: var(--font-doto);
+
+  --radius-sm: 8px;
+  --radius-lg: 16px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--paper);
+  color: var(--ink);
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
+}
+
+/* Square 2px accent focus ring, offset 2px (CLAUDE.md §9). */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 0;
+}
+
+/* Content column: 72 / 48 / 20px margins, 1296px max content. */
+.wrap {
+  margin-inline: auto;
+  width: 100%;
+  max-width: calc(1296px + 2 * 72px);
+  padding-inline: 20px;
+}
+@media (min-width: 768px) {
+  .wrap {
+    padding-inline: 48px;
+  }
+}
+@media (min-width: 1024px) {
+  .wrap {
+    padding-inline: 72px;
+  }
+}
+
+.label {
+  font-family: var(--font-martian), monospace;
+  font-size: 11px;
+  line-height: 16px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.link {
+  display: inline-block;
+  padding-block: 4px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+.link:hover {
+  color: var(--accent);
+}
+
+/* Dashed 24px grid lines; dots + glow live on the canvas. */
+.grid-lines {
+  background-color: var(--grid-line);
+  --tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 .5H24M.5 0V24' stroke='%23000' stroke-dasharray='2 3'/%3E%3C/svg%3E");
+  mask-image: var(--tile);
+  mask-size: 24px 24px;
+  -webkit-mask-image: var(--tile);
+  -webkit-mask-size: 24px 24px;
+}
+
+.cursor-block {
+  animation: blink 1s step-end infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.fade-in {
+  animation: fade 200ms ease;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  body {
+    transition: none;
+  }
+  .cursor-block,
+  .fade-in {
+    animation: none;
+  }
+  .motion-ok {
+    transition: none !important;
+  }
 }

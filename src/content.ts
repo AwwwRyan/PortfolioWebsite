@@ -236,6 +236,32 @@ export const dailyDrivers = [
   { key: "D", name: "Docker, K8s & AWS", use: "Containers, deploys and CI with GitHub Actions." },
 ];
 
+// Interface copy: section titles, hints, labels.
+export const copy = {
+  topHint: "TYPE help OR CLICK ANYTHING",
+  termHint: ["enter RUN", "TAB AUTOCOMPLETE", "↑ HISTORY", "CLICK ANY FOLDER OR FILE"],
+  sections: { work: "Work", changelog: "Changelog", drivers: "Daily drivers", contact: "Contact" },
+  contactHeadline: "Got a problem worth solving?",
+  builtIn: "Designed and built in Mumbai",
+  backToTop: "Back to top ↑",
+  notFoundTitle: "Lost in the filesystem",
+  placeholderCaption: "SCREENSHOT COMING SOON",
+  kindLabel: { product: "PRODUCT", tool: "TOOL", game: "GAME", small: "SMALL BUILD" } as Record<Kind, string>,
+  statusLabel: {
+    "in use": "IN DAILY USE",
+    live: "LIVE",
+    built: "BUILT",
+    "in progress": "IN PROGRESS",
+  } as Record<Status, string>,
+  caseStudy: {
+    problem: "Problem",
+    built: "What I built",
+    howItWorks: "How it works",
+    results: "Results",
+    next: "What I'd do next",
+  },
+};
+
 export const easterEggs = {
   hire: "permission granted.",
   run: {

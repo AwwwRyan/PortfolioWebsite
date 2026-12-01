@@ -98,8 +98,9 @@ Martian Mono lacks some glyphs: do **not** use `↵ ↗ ├ │`. Use `enter`, `
 
 - Full-page fixed background: 24px grid of dashed 1px lines (`2 3` dash) and 1.2px-radius dots at every intersection.
   Render lines with a CSS background, and dots + glow on one `<canvas>` (devicePixelRatio aware).
-- On pointer move, dots within ~170px of the cursor grow up to ~3× and fade to `--accent`, falling off with distance,
-  plus a soft radial accent glow (16% → 0%). Ease ~200ms. Throttle with `requestAnimationFrame`.
+- Glow only **while the mouse is moving**; when it stops, the glow ebbs out (~1.5s). Never shown at rest.
+- It should flow like water, not a ball: a spring-driven trail of soft accent glow follows the cursor with inertia;
+  dots within ~170px of the trail grow up to ~3×, fade to `--accent`, get pushed aside and ripple. Throttle with `requestAnimationFrame`.
 - Disabled on touch devices, when `prefers-reduced-motion: reduce`, and while the pointer is over the terminal.
 
 ## 5. Page structure
@@ -193,7 +194,8 @@ On first load the input contains `ls` as ghost text; `enter` runs it; any key re
 
 ### Interaction details
 
-- Output appears **instantly**. No typewriter effect. Cursor is a 9×18 block, blinks at 1s (off for reduced motion).
+- Clicked commands (chips, rows, Work links) are **typed into the prompt** (~55–90ms/char, short pause) then run, so the eye can follow;
+  typing cancels it, URL restores and reduced motion run instantly. Output itself appears instantly. Cursor is a 9×18 block, blinks at 1s (off for reduced motion).
 - Every folder/file/project name in output is a `<button>` (or `<a>` for project pages): hover = `--term-hl` row
   background; click = run the relevant `cd`/`cat`/`open`.
 - `Tab` autocompletes commands and paths (cycle on repeat). `↑/↓` history. `Ctrl+L` clears. `Esc` closes preview.
@@ -242,8 +244,8 @@ one-liner, links (`OPEN LIVE →`, `CASE STUDY →` if it has a page, `CODE →`
 - No pills or badge chips outside the terminal suggestion row. No emoji. No icon-in-circle feature cards.
 - No bento grid, no equal card grids, no centered hero with two buttons.
 - No headline with one word swapped into a serif/italic for "flair".
-- No fade-up-on-scroll on every element. Motion only for: dot glow, preview crossfade, cursor blink, theme switch.
-- No fake typing delays. No fabricated numbers or testimonials — only what's in `content.ts`.
+- No fade-up-on-scroll on every element. Motion only for: dot glow, preview crossfade, cursor blink, theme switch, command typing.
+- No fake typing delays beyond the command typing above. No fabricated numbers or testimonials — only what's in `content.ts`.
 
 ## 11. Build order
 
