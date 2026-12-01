@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { runInTerminal } from "./Terminal";
+import { runInTerminal } from "./termBus";
 
 /** Opens a project in the terminal preview; without JS the href restores it from the URL. */
 export function OpenInTerminal({ slug, className, children }: { slug: string; className?: string; children: ReactNode }) {

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { run, resolve, complete, editDistance, cwdFromParam, type Result } from "./engine.ts";
+import { run, resolve, complete, editDistance, cwdFromParam, urlQuery, copyLine, type Result } from "./engine.ts";
+import { shown, shownList } from "../lib/text.ts";
+import { projects } from "../content.ts";
 
 const at = (cwd: string[] = []) => ({ cwd, history: [] as string[] });
 const text = (r: Result) => r.lines.map((l) => l.segs.map((s) => s.text).join("")).join("\n");
@@ -93,4 +95,56 @@ test("editDistance and URL param", () => {
   assert.equal(editDistance("tre", "tree"), 1);
   assert.deepEqual(cwdFromParam("projects/games"), ["projects", "games"]);
   assert.deepEqual(cwdFromParam("bogus"), []);
+});
+
+test("URL sync: state -> query string keeps slashes readable", () => {
+  assert.equal(urlQuery([], null), "");
+  assert.equal(urlQuery(["projects", "games"], null), "?cd=projects/games");
+  assert.equal(urlQuery(["projects", "games"], "merge-blast"), "?cd=projects/games&open=merge-blast");
+  assert.equal(urlQuery([], "hodl"), "?open=hodl");
+  // round trip: the query restores the same folder
+  assert.deepEqual(cwdFromParam(new URLSearchParams(urlQuery(["projects", "other"], null)).get("cd")), ["projects", "other"]);
+});
+
+test("contact no longer claims a copy before it happens", () => {
+  assert.doesNotMatch(text(run("contact", at())), /copied/);
+  assert.match(copyLine(true).segs.map((s) => s.text).join(""), /✓ copied/);
+  assert.match(copyLine(false).segs.map((s) => s.text).join(""), /copy failed/);
+});
+
+test("no TODO text reaches the page or the terminal", () => {
+  assert.equal(shown("TODO: fill me"), undefined);
+  assert.equal(shown("  TODO later"), undefined);
+  assert.equal(shown("Real text"), "Real text");
+  assert.deepEqual(shownList(["TODO x", "kept", "TODO: y"]), ["kept"]);
+  // every file the terminal can print, plus the tree
+  const files = ["changelog.md", "stack.md", "contact.txt", ...projects.map((p) => p.slug), "naturalminds.md", "nmims.md"];
+  for (const f of files) assert.doesNotMatch(text(run(`cat ${f}`, at())), /TODO/, f);
+  assert.doesNotMatch(text(run("tree", at())), /TODO/);
+});
+
+test("cd shows the folder as a tree", () => {
+  const t = text(run("cd projects", at()));
+  assert.match(t, /^~\/projects\n\|-- products\//);
+  assert.match(t, /merge-blast/);
+});
+
+test("cat and open suggest the neighbours, then a way back", () => {
+  assert.deepEqual(run("cat naturalminds.md", at(["experience"])).suggestions, ["cat logisticsnow.md", "cd .."]);
+  assert.deepEqual(run("cat naturalminds.md", at()).suggestions, ["cat ~/experience/logisticsnow.md", "cd ~/experience"]);
+  assert.deepEqual(run("cat changelog.md", at()).suggestions, ["cat stack.md", "cat contact.txt", "cd projects"]);
+  assert.deepEqual(run("open merge-blast", at(["projects", "games"])).suggestions, ["open hodl", "cat merge-blast", "cd .."]);
+  assert.deepEqual(run("open hodl", at()).suggestions, ["open merge-blast", "cat hodl", "cd ~/projects/games"]);
+});
+
+test("shell basics: pwd, echo, date, cd -, exit, aliases", () => {
+  assert.equal(text(run("pwd", at(["projects", "games"]))), "~/projects/games");
+  assert.equal(text(run("echo hello   world", at())), "hello   world");
+  assert.match(text(run("date", at())), /\(Mumbai\)$/);
+  assert.deepEqual(run("cd -", { cwd: [], history: [], prev: ["projects", "games"] }).cwd, ["projects", "games"]);
+  assert.equal(text(run("cd -", at())), "cd: no previous directory");
+  assert.match(text(run("exit", at())), /stays open/);
+  assert.equal(text(run("ll", at())), text(run("ls", at())));
+  assert.deepEqual(run("cls", at()).effects, [{ type: "clear" }]);
+  assert.doesNotMatch(text(run("pwd", at())), /did you mean/);
 });

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { site, projects, changelog, dailyDrivers, copy, type Kind } from "@/src/content";
+import { site, projects, changelog, dailyDrivers, socials, copy, type Kind } from "@/src/content";
 import { kindDir } from "@/src/terminal/engine";
 import { EmailLink, OpenInTerminal } from "./ClientLinks";
+import { ContactForm } from "./ContactForm";
 
 function SectionHead({ id, index, title }: { id: string; index: string; title: string }) {
   return (
@@ -20,7 +21,7 @@ export function Work() {
   return (
     <section aria-labelledby="work" className={section}>
       <SectionHead id="work" index="01" title={copy.sections.work} />
-      <div className="grid border-t border-rule md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid border-t border-rule md:grid-cols-2 lg:grid-cols-3">
         {(Object.keys(kindDir) as Kind[]).map((k) => (
           <div key={k} className="border-b border-rule py-6 md:pr-6 lg:border-b-0">
             <h3 className="label mb-6 text-accent">{kindDir[k]}/</h3>
@@ -74,14 +75,20 @@ export function Changelog() {
             <div>
               <h3 className="font-display text-[24px] leading-[1.2] font-semibold tracking-[-0.02em]">{c.title}</h3>
               <ul className="mt-3 flex flex-col gap-1">
-                {c.lines.map((l) => (
-                  <li key={l} className="flex gap-3 text-[15px] leading-[1.5] text-muted">
-                    <span aria-hidden className={`font-mono ${l.startsWith("~") ? "text-warn" : "text-accent"}`}>
-                      {l[0]}
-                    </span>
-                    <span>{l.slice(2)}</span>
-                  </li>
-                ))}
+                {c.lines.map((l) => {
+                  // "+ text" / "~ text"; a line without a marker renders whole
+                  const [, mark, text] = l.match(/^([+~])\s+(.*)$/) ?? [null, null, l];
+                  return (
+                    <li key={l} className="flex gap-3 text-[15px] leading-[1.5] text-muted">
+                      {mark && (
+                        <span aria-hidden className={`font-mono ${mark === "~" ? "text-warn" : "text-accent"}`}>
+                          {mark}
+                        </span>
+                      )}
+                      <span>{text}</span>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </li>
@@ -97,7 +104,7 @@ export function Drivers() {
       <SectionHead id="drivers" index="03" title={copy.sections.drivers} />
       <ul className="grid grid-cols-2 border-t border-rule lg:grid-cols-4">
         {dailyDrivers.map((d) => (
-          <li key={d.key} className="border-b border-rule py-6 pr-6 lg:border-b-0">
+          <li key={d.key} className="border-b border-rule py-6 pr-6">
             <span className="label text-accent">{d.key}</span>
             <h3 className="font-display mt-4 text-[24px] leading-[1.2] font-semibold tracking-[-0.02em]">{d.name}</h3>
             <p className="mt-2 text-[15px] leading-[1.5] text-muted">{d.use}</p>
@@ -112,32 +119,55 @@ export function Contact() {
   return (
     <section aria-labelledby="contact" className={section}>
       <SectionHead id="contact" index="04" title={copy.sections.contact} />
-      <p className="font-display text-[28px] leading-[1.15] font-semibold tracking-[-0.03em] md:text-[44px]">
-        {copy.contactHeadline}
-      </p>
-      <div className="mt-8">
-        <EmailLink
-          email={site.email}
-          className="font-display text-[24px] font-semibold tracking-[-0.02em] break-all text-accent underline decoration-1 underline-offset-[6px] sm:text-[32px] md:text-[44px]"
-        />
+      <div className="grid gap-12 lg:grid-cols-2 lg:gap-6">
+        <div>
+          <p className="font-display text-[28px] leading-[1.15] font-semibold tracking-[-0.03em] md:text-[44px]">
+            {copy.contactHeadline}
+          </p>
+          <div className="mt-12">
+            <h3 className="label text-muted">{copy.freelance.label}</h3>
+            <ul className="mt-4 flex flex-col gap-4">
+              {copy.freelance.offers.map((o) => (
+                <li key={o.what}>
+                  <span className="font-display block text-[20px] leading-[1.2] font-semibold tracking-[-0.02em]">
+                    {o.what}
+                  </span>
+                  <span className="mt-1 block text-[15px] leading-[1.5] text-muted">{o.proof}</span>
+                </li>
+              ))}
+            </ul>
+            <ol className="mt-6 flex flex-col gap-2 border-t border-rule pt-4">
+              {copy.freelance.steps.map((s, i) => (
+                <li key={s} className="flex gap-3 text-[15px] leading-[1.5]">
+                  <span className="font-mono text-accent">{i + 1}</span>
+                  {s}
+                </li>
+              ))}
+            </ol>
+          </div>
+          <ul className="label mt-12 flex flex-wrap gap-x-8 gap-y-3">
+            {socials.map((s) => (
+              <li key={s.key}>
+                <a href={s.href} target="_blank" rel="noopener noreferrer" className="link">
+                  {s.label} →
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <ContactForm email={site.email} />
+          <div className="mt-12 border-t border-rule pt-6">
+            <p className="label text-muted">{copy.form.orEmail}</p>
+            <div className="mt-3">
+              <EmailLink
+                email={site.email}
+                className="font-display text-[22px] font-semibold tracking-[-0.02em] break-all text-accent underline decoration-1 underline-offset-[6px] sm:text-[28px]"
+              />
+            </div>
+          </div>
+        </div>
       </div>
-      <ul className="label mt-10 flex flex-wrap gap-x-8 gap-y-3">
-        <li>
-          <a href={site.links.github} target="_blank" rel="noopener noreferrer" className="link">
-            GITHUB →
-          </a>
-        </li>
-        <li>
-          <a href={site.links.linkedin} target="_blank" rel="noopener noreferrer" className="link">
-            LINKEDIN →
-          </a>
-        </li>
-        <li>
-          <a href={site.links.resume} target="_blank" rel="noopener noreferrer" className="link">
-            RESUME (PDF) →
-          </a>
-        </li>
-      </ul>
     </section>
   );
 }
@@ -176,11 +206,10 @@ export async function Footer() {
           { label: copy.sections.drivers, href: "/#drivers" },
           { label: copy.sections.contact, href: "/#contact" },
         ])}
-        {col("Elsewhere", [
-          { label: "GitHub", href: site.links.github, ext: true },
-          { label: "LinkedIn", href: site.links.linkedin, ext: true },
-          { label: "Resume (PDF)", href: site.links.resume, ext: true },
-        ])}
+        {col(
+          "Elsewhere",
+          socials.map((s) => ({ ...s, ext: true })),
+        )}
         {col("Contact", [{ label: site.email, href: `mailto:${site.email}` }])}
       </div>
       <div className="wrap label flex flex-col gap-3 border-t border-rule py-6 text-muted md:flex-row md:justify-between">

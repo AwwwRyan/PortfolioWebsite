@@ -12,12 +12,15 @@ in this file and must be built to the same system.
 
 ## 1. What we are building
 
-A personal site for **Aryan Srivastava, an engineer** (not "a Flutter developer") who ships products, tools and games.
+A personal site for **Aryan Srivastava, an engineer** (not "a Flutter developer") who ships products, games and AI agents.
 
-Two audiences, one page:
-- **Technical visitors** use an interactive terminal at the top of the home page (`ls`, `cd`, `open`, `cat`…).
+Four audiences, one page (v2 plan: `docs/v2-plan.md`):
+- **Technical visitors / engineering leads** use an interactive terminal at the top of the home page (`ls`, `cd`, `open`, `cat`…)
+  and read the case studies.
 - **Recruiters / HR** never have to type: every name in terminal output is clickable, suggested next commands appear
-  as tappable chips, and the same content is laid out as a plain, skimmable page below the terminal.
+  as tappable chips, quick links sit on the first screen, and the same content is laid out as a plain page below.
+- **Small businesses** find what Aryan builds for clients and a contact form in Contact.
+- **Wanderers** play with the terminal and the games.
 
 The terminal is the hero, **not** the whole site.
 
@@ -27,7 +30,7 @@ The terminal is the hero, **not** the whole site.
 - Fonts via `next/font/google`: **Bricolage Grotesque** (600, 700, 800), **Instrument Sans** (400, 500, 600),
   **Martian Mono** (400, 500), **Doto** (900)
 - No UI kit. No animation library unless needed; CSS transitions + one small canvas for the dot grid.
-- Static generation everywhere (`generateStaticParams` for project pages). Deploy target: Vercel.
+- Static generation everywhere (`generateStaticParams` for project pages). Deploy target: own VPS running `next start` behind Caddy (HTTPS), own domain. Not Vercel; see README.
 - Lint + typecheck must pass. Lighthouse: Performance ≥ 95, Accessibility = 100, SEO = 100.
 
 ### Content rules
@@ -107,18 +110,22 @@ Martian Mono lacks some glyphs: do **not** use `↵ ↗ ├ │`. Use `enter`, `
 
 ### Home `/`
 
-1. **Top bar** (72px, bottom hairline): left `AS` (Doto) + `ARYAN SRIVASTAVA` (mono); centre `TYPE help OR CLICK ANYTHING`;
+1. **Top bar** (72px, bottom hairline): left `AS` (Doto) + `ARYAN SRIVASTAVA` (mono); centre quick links `PROJECTS  RESUME  WORK WITH ME` (no arrows) (`copy.quickLinks`);
    right theme toggle (`LIGHT / DARK` mono text, current underlined) + live clock `● MUMBAI 18:06 IST` (updates every minute).
-2. **Name row**: name (Bricolage 800) left; right-aligned mono block: `ENGINEER — MUMBAI / PRODUCTS · TOOLS · GAMES / NOW AT NATURALMINDS`.
-3. **Terminal** (full content width, 640px tall desktop) + hint row below:
+2. **Name row**: name (Bricolage 800) left; right-aligned mono block: `ENGINEER — MUMBAI / PRODUCTS · GAMES · AI AGENTS / NOW AT NATURALMINDS`.
+   Below `lg` (where the top bar has no centre) the quick links sit under this block instead.
+3. **Terminal** (full content width; on md+ the top bar, name and terminal fill exactly one screen, terminal min 420px) + hint row below:
    `enter RUN · TAB AUTOCOMPLETE · ↑ HISTORY · CLICK ANY FOLDER OR FILE`.
 4. Below the terminal, the plain page, in this order:
-   - **Work (01)**: four columns `products/ tools/ games/ small/`, each item = title + `→` and a one-liner. Click goes to the
+   - **Projects (01)**: three columns `products/ games/ other/`, each item = title + `→` and a one-liner. Click goes to the
      project page if it has one, otherwise opens it in the terminal preview.
    - **Changelog (02)**: career as git log, newest first. Row = Doto version | mono date | title + `+` lines.
-   - **Daily drivers (03)**: four columns, letter `A–D`, name, one line on what it's used for.
-   - **Contact (04)**: "Got a problem worth solving?", email large in accent and underlined (click copies + `mailto:`),
-     links row: GITHUB → LINKEDIN → RESUME (PDF) →.
+   - **Daily drivers (03)**: four columns (two rows), letter `A–H`, name, one line on what it's used for.
+   - **Contact (04)**: left column: "Got a problem worth solving?", then the freelance block (three offers, each tied to a
+     real project, and three steps) from `copy.freelance`, then links row: GITHUB → LINKEDIN → RESUME (PDF) →.
+     Right column: contact form (name, email, message) posting to a server action that sends via Resend (see README;
+     honeypot + minimum fill time, no CAPTCHA, no extra mail-app picker); below it, after a hairline, `OR EMAIL DIRECTLY`
+     and the email in accent, underlined (click copies + `mailto:`).
    - **Footer**: name + one-line intro; columns SITE / ELSEWHERE / CONTACT; bottom row © year, "Designed and built in Mumbai",
      "Back to top ↑". No giant wordmark.
 
@@ -153,10 +160,9 @@ Never block content; the page below renders immediately. Reduced motion: show fi
 |-- experience/          one file per role (naturalminds.md, logisticsnow.md)
 |-- education/           nmims.md, mithibai.md
 |-- projects/
-|   |-- products/        release-manager, …
-|   |-- tools/           pdf-listener, secure-doc-converter
+|   |-- products/        release-manager, pdf-listener, secure-doc-converter
 |   |-- games/           merge-blast, hodl
-|   `-- small/           sitback, apnaghar, course-intel
+|   `-- other/           sitback, apnaghar, course-intel
 |-- changelog.md
 |-- stack.md
 `-- contact.txt
@@ -220,13 +226,13 @@ one-liner, links (`OPEN LIVE →`, `CASE STUDY →` if it has a page, `CODE →`
 
 ## 8. Mobile (< 768px) and tablet
 
-- Top bar: `AS` + clock left, theme toggle right; centre hint hidden.
+- Top bar: `AS` + clock left, theme toggle right; centre quick links hidden (they sit under the name).
 - Name: two lines ("Aryan / Srivastava"), clamp size; mono block moves under the name, left-aligned.
-- Terminal: full width (20px margins), height ~70vh, font 12/20. Typing works, but the **chip row is the primary input**
+- Terminal: full width (20px margins), height ~70vh, font 12/20. Its JS loads on the first move/tap/scroll/key (a static copy of the motd shows until then; deep links load it immediately). Typing works, but the **chip row is the primary input**
   and is always visible above the keyboard: `ls`, `cd ..`, contextual suggestions, `contact`.
 - Preview opens as a bottom sheet (top corners radius 16, inner media radius 8 with 8px padding).
 - Work: one column, categories stacked with hairlines. Changelog: version + date on one line above the title.
-  Daily drivers: 2×2. Footer columns stack.
+  Daily drivers: two columns. Footer columns stack.
 - Tablet: two-column Work and Daily drivers, terminal full width, margins 48px.
 
 ## 9. Accessibility and SEO

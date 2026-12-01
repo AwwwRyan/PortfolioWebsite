@@ -8,13 +8,14 @@ import {
   education,
   dailyDrivers,
   easterEggs,
+  socials,
   copy,
   type Kind,
   type Project,
 } from "../content.ts";
 import { shownList } from "../lib/text.ts";
 
-export type Tone = "text" | "muted" | "prompt" | "amber" | "ghost";
+export type Tone = "text" | "muted" | "prompt" | "amber";
 export interface Seg {
   text: string;
   tone?: Tone;
@@ -27,7 +28,6 @@ export interface Line {
 }
 export type Effect =
   | { type: "open"; slug: string }
-  | { type: "close" }
   | { type: "clear" }
   | { type: "theme"; value?: "light" | "dark" }
   | { type: "copy"; text: string }
@@ -41,6 +41,7 @@ export interface Result {
 export interface State {
   cwd: string[];
   history: string[];
+  prev?: string[] | null; // previous folder, for `cd -`
 }
 
 // ---------- filesystem ----------
@@ -50,23 +51,22 @@ interface Base {
   path: string[];
   desc: string;
 }
-export interface FsDir extends Base {
+interface FsDir extends Base {
   type: "dir";
   children: FsNode[];
 }
-export interface FsFile extends Base {
+interface FsFile extends Base {
   type: "file";
   project?: Project;
   body: () => Line[];
 }
 export type FsNode = FsDir | FsFile;
 
-export const kindDir: Record<Kind, string> = { product: "products", tool: "tools", game: "games", small: "small" };
+export const kindDir: Record<Kind, string> = { product: "products", game: "games", other: "other" };
 const kindDesc: Record<Kind, string> = {
-  product: "products in use",
-  tool: "tools that solve one problem",
+  product: "products and tools in use",
   game: "games",
-  small: "smaller builds",
+  other: "other projects",
 };
 
 const seg = (text: string, tone?: Tone, extra: Partial<Seg> = {}): Seg => ({ text, tone, ...extra });
@@ -99,10 +99,25 @@ function projectLines(p: Project): Line[] {
 function contactLines(): Line[] {
   return [
     line(seg("email     ", "muted"), seg(site.email, "prompt", { href: `mailto:${site.email}` })),
-    line(seg("github    ", "muted"), seg(site.links.github, "text", { href: site.links.github })),
-    line(seg("linkedin  ", "muted"), seg(site.links.linkedin, "text", { href: site.links.linkedin })),
-    line(seg("resume    ", "muted"), seg("resume.pdf", "text", { href: site.links.resume })),
+    ...socials.map((s) =>
+      line(
+        seg(s.key.padEnd(10), "muted"),
+        seg(s.href.startsWith("http") ? s.href : (s.href.split("/").pop() ?? s.href), "text", { href: s.href }),
+      ),
+    ),
   ];
+}
+
+/** Printed by the UI once the clipboard write has actually settled. */
+export const copyLine = (ok: boolean): Line =>
+  ok
+    ? line(seg("✓ copied", "prompt"), seg(" email to clipboard", "muted"))
+    : line(seg("copy failed", "amber"), seg(" — the email is shown above", "muted"));
+
+/** ?cd=projects/games&open=merge-blast, built by hand so slashes stay readable (names are URL-safe slugs). */
+export function urlQuery(cwd: string[], open: string | null): string {
+  const qs = [cwd.length ? `cd=${cwd.join("/")}` : "", open ? `open=${open}` : ""].filter(Boolean).join("&");
+  return qs ? `?${qs}` : "";
 }
 
 function buildFs(): FsDir {
@@ -132,7 +147,7 @@ function buildFs(): FsDir {
       dir([], "education", "degrees", (p) =>
         education.map((e) => file(p, e.file, titleOf(e.ref), () => changeLines(e.ref))),
       ),
-      dir([], "projects", "products, tools, games, small", (pp) =>
+      dir([], "projects", "products, games, other", (pp) =>
         (Object.keys(kindDir) as Kind[]).map((k) =>
           dir(pp, kindDir[k], kindDesc[k], (p) =>
             projects
@@ -194,8 +209,6 @@ function findFile(name: string): FsFile | null {
 
 export const findProject = (slug: string) => projects.find((p) => p.slug === slug.toLowerCase());
 
-/** Absolute path of a project's folder, e.g. ["projects", "games"]. */
-export const projectDir = (p: Project) => ["projects", kindDir[p.kind]];
 
 // ---------- rendering helpers ----------
 
@@ -280,12 +293,15 @@ const help: [string, string, boolean][] = [
   ["theme [light|dark]", "switch theme", true],
   ["history", "numbered command history", true],
   ["clear", "clear the screen (ctrl+l)", true],
+  ["pwd", "print the current folder", true],
+  ["echo <text>", "print text", false],
+  ["date", "time in Mumbai", true],
 ];
 const helpGroups: [string, string[]][] = [
-  ["navigate", ["ls", "cd", "tree"]],
+  ["navigate", ["ls", "cd", "tree", "pwd"]],
   ["read", ["open", "cat", "whoami"]],
   ["reach me", ["contact", "resume"]],
-  ["system", ["theme", "history", "clear"]],
+  ["system", ["theme", "history", "clear", "echo", "date"]],
 ];
 
 const commands: Record<string, Handler> = {
@@ -299,11 +315,16 @@ const commands: Record<string, Handler> = {
   },
 
   cd: ({ args, state }) => {
+    if (args[0] === "-") {
+      if (!state.prev) return err("cd: no previous directory");
+      args = [pathStr(state.prev)];
+    }
     const target = args[0] ?? "~";
     const node = resolve(state.cwd, target);
     if (!node) return err(`cd: no such file or directory: ${target}`);
     if (node.type !== "dir") return err(`cd: not a directory: ${target}`);
-    return { cwd: node.path, lines: [] };
+    // Every cd shows what is inside, as a tree (same as running `tree` there).
+    return { cwd: node.path, lines: [line(seg(pathStr(node.path), "prompt")), ...treeRows(node)] };
   },
 
   tree: ({ args, state }) => {
@@ -327,6 +348,8 @@ const commands: Record<string, Handler> = {
     return {
       lines: [line(seg("→ opened in preview (esc to close)", "muted"))],
       effects: [{ type: "open", slug: f.project.slug }],
+      // next project, its details, then a way back
+      suggestions: ((n) => [...n.slice(0, -1), `cat ${f.name}`, n[n.length - 1]])(nearby(f, state.cwd, 1)),
     };
   },
 
@@ -336,7 +359,7 @@ const commands: Record<string, Handler> = {
     const node = resolve(state.cwd, target) ?? findFile(target);
     if (!node) return err(`cat: no such file or directory: ${target}`);
     if (node.type === "dir") return err(`cat: ${target}: is a directory`);
-    return { lines: node.body() };
+    return { lines: node.body(), suggestions: nearby(node, state.cwd) };
   },
 
   whoami: () => ({
@@ -344,7 +367,7 @@ const commands: Record<string, Handler> = {
   }),
 
   contact: () => ({
-    lines: [...contactLines(), line(seg("✓ copied", "prompt"), seg(" email to clipboard", "muted"))],
+    lines: contactLines(),
     effects: [{ type: "copy", text: site.email }],
   }),
 
@@ -379,6 +402,23 @@ const commands: Record<string, Handler> = {
 
   clear: () => ({ effects: [{ type: "clear" }] }),
 
+  pwd: ({ state }) => ({ lines: [line(seg(pathStr(state.cwd)))] }),
+
+  echo: ({ raw }) => ({ lines: [line(seg(raw.replace(/^\s*echo\s?/i, "")))] }),
+
+  date: () => ({
+    lines: [
+      line(
+        seg(
+          new Intl.DateTimeFormat("en-GB", { timeZone: site.timezone, dateStyle: "full", timeStyle: "short" }).format(Date.now()),
+        ),
+        seg(` (${site.location.split(",")[0]})`, "muted"),
+      ),
+    ],
+  }),
+
+  exit: () => ({ lines: [line(seg("nice try. this shell stays open — ", "muted"), seg("contact", "prompt", { run: "contact" }))] }),
+
   history: ({ state }) => ({
     lines: state.history.map((h, i) =>
       line(seg(String(i + 1).padStart(4) + "  ", "muted"), seg(h, "text", { run: h })),
@@ -410,7 +450,7 @@ const commands: Record<string, Handler> = {
   },
 };
 
-export const commandNames = Object.keys(commands);
+const commandNames = Object.keys(commands);
 
 export function editDistance(a: string, b: string): number {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)] as number[]);
@@ -434,15 +474,21 @@ function dirSuggestions(cwd: string[]): string[] {
   return [...picks, "cd .."];
 }
 
-function suggestionsFor(cmd: string, cwd: string[], effects: Effect[]): string[] {
-  const opened = effects.find((e) => e.type === "open");
-  if (opened?.type === "open") {
-    const p = findProject(opened.slug)!;
-    const same = projects.filter((x) => x.kind === p.kind);
-    const next = same[(same.indexOf(p) + 1) % same.length];
-    const others = projects[(projects.indexOf(p) + 1) % projects.length];
-    return [`open ${(next !== p ? next : others).slug}`, `ls ${pathStr(projectDir(p))}`, "contact"];
-  }
+/**
+ * After reading or opening a file: the other files in the same folder, then a way back
+ * (cd .. when you are in that folder, otherwise cd into it to see the rest).
+ */
+function nearby(f: FsFile, cwd: string[], max = 2): string[] {
+  const dirPath = f.path.slice(0, -1);
+  const dir = nodeAt(dirPath) as FsDir;
+  const here = dirPath.join("/") === cwd.join("/");
+  const ref = (n: FsFile) => (n.project ? `open ${n.name}` : `cat ${here ? n.name : pathStr(n.path)}`);
+  const sibs = dir.children.filter((c): c is FsFile => c.type === "file" && c !== f).slice(0, max).map(ref);
+  const back = here ? (cwd.length ? "cd .." : "cd projects") : `cd ${pathStr(dirPath)}`;
+  return [...sibs, back];
+}
+
+function suggestionsFor(cmd: string, cwd: string[]): string[] {
   switch (cmd) {
     case "ls":
     case "cd":
@@ -471,7 +517,8 @@ export function run(input: string, state: State): Result {
   const cmd = name.toLowerCase();
   if (!cmd) return { lines: [], cwd: state.cwd, suggestions: dirSuggestions(state.cwd), effects: [] };
 
-  const handler = commands[cmd];
+  const aliases: Record<string, string> = { ll: "ls", la: "ls", dir: "ls", cls: "clear", logout: "exit", quit: "exit" };
+  const handler = commands[aliases[cmd] ?? cmd];
   if (!handler) {
     const closest = commandNames
       .map((c) => [c, editDistance(cmd, c)] as const)
@@ -493,7 +540,7 @@ export function run(input: string, state: State): Result {
     lines: out.lines ?? [],
     cwd,
     effects,
-    suggestions: (out.suggestions ?? suggestionsFor(cmd, cwd, effects)).slice(0, 4),
+    suggestions: (out.suggestions ?? suggestionsFor(cmd, cwd)).slice(0, 4),
   };
 }
 

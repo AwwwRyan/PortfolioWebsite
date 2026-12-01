@@ -11,6 +11,9 @@ import { shown, shownList } from "@/src/lib/text";
 const withPages = projects.filter((p) => p.caseStudy);
 const bySlug = (slug: string) => withPages.find((p) => p.slug === slug);
 
+// Unknown slugs are resolved before the response starts, so notFound() sends a real 404 (not a streamed 200).
+export const ensureStatic = "navigation";
+
 export function generateStaticParams() {
   return withPages.map((p) => ({ slug: p.slug }));
 }

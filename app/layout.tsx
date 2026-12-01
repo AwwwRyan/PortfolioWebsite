@@ -6,9 +6,10 @@ import { themeScript } from "@/src/lib/theme";
 import { siteUrl } from "@/src/lib/url";
 import "./globals.css";
 
-const bricolage = Bricolage_Grotesque({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-bricolage" });
-const instrument = Instrument_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-instrument", preload: false });
-const martian = Martian_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-martian" });
+// Variable fonts: one file per family instead of one per weight (mobile LCP).
+const bricolage = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage" });
+const instrument = Instrument_Sans({ subsets: ["latin"], variable: "--font-instrument", preload: false });
+const martian = Martian_Mono({ subsets: ["latin"], variable: "--font-martian" });
 const doto = Doto({ subsets: ["latin"], weight: ["900"], variable: "--font-doto", preload: false });
 
 export const metadata: Metadata = {

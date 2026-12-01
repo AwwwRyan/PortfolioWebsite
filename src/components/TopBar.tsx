@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { site, copy } from "@/src/content";
+import { site } from "@/src/content";
 import { Clock, ThemeToggle } from "./TopBarControls";
+import { QuickLinks } from "./QuickLinks";
 
-/** 72px top bar. `center` replaces the hint (project pages pass a breadcrumb). */
+/** 72px top bar. Centre: quick links, or what the page passes (project pages pass a breadcrumb). */
 export function TopBar({ center }: { center?: ReactNode }) {
   return (
     <header className="border-b border-rule">
@@ -17,7 +18,7 @@ export function TopBar({ center }: { center?: ReactNode }) {
             <Clock />
           </span>
         </div>
-        <div className="label hidden min-w-0 truncate text-muted lg:block">{center ?? copy.topHint}</div>
+        <div className="label hidden min-w-0 truncate text-muted lg:block">{center ?? <QuickLinks />}</div>
         <div className="flex items-center gap-6">
           <ThemeToggle />
           <span className="hidden md:inline">

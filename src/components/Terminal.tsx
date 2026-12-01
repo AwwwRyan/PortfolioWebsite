@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Keyboar
 import { copy, type Project } from "@/src/content";
 import {
   bootLines,
+  copyLine,
   complete,
   cwdFromParam,
   findProject,
@@ -13,12 +14,14 @@ import {
   promptLabel,
   promptUser,
   run as runEngine,
+  urlQuery,
   type Line,
   type Seg,
   type Tone,
 } from "@/src/terminal/engine";
 import { setTheme } from "@/src/lib/theme";
 import { ProjectMedia } from "./ProjectMedia";
+import { connectTerminal, disconnectTerminal } from "./termBus";
 
 interface Entry {
   id: number;
@@ -30,6 +33,7 @@ interface TermState {
   entries: Entry[];
   cwd: string[];
   history: string[];
+  prev: string[] | null; // previous folder, for `cd -`
   suggestions: string[];
   slug: string | null; // last opened project (kept while the pane animates closed)
   open: boolean;
@@ -42,7 +46,6 @@ const tone: Record<Tone, string> = {
   muted: "text-term-muted",
   prompt: "text-term-prompt",
   amber: "text-term-amber",
-  ghost: "text-term-ghost",
 };
 
 const initialState = (mode: Mode): TermState => ({
@@ -51,11 +54,10 @@ const initialState = (mode: Mode): TermState => ({
   history: [],
   suggestions: mode === "home" ? ["ls", "cd projects", "help"] : ["ls", "cd ~", "open work"],
   slug: null,
+  prev: null,
   open: false,
 });
 
-/** Run the terminal command anywhere on the page (used by Work links). */
-export const runInTerminal = (cmd: string) => window.dispatchEvent(new CustomEvent("term:run", { detail: cmd }));
 
 export function Terminal({ mode = "home" }: { mode?: Mode }) {
   const router = useRouter();
@@ -78,14 +80,7 @@ export function Terminal({ mode = "home" }: { mode?: Mode }) {
       sRef.current = next;
       setS(next);
       if (mode !== "home") return;
-      // Built by hand so slashes stay readable (?cd=projects/games); names are URL-safe slugs.
-      const qs = [
-        next.cwd.length ? `cd=${next.cwd.join("/")}` : "",
-        next.open && next.slug ? `open=${next.slug}` : "",
-      ]
-        .filter(Boolean)
-        .join("&");
-      const url = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+      const url = `${window.location.pathname}${urlQuery(next.cwd, next.open ? next.slug : null)}${window.location.hash}`;
       if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`)
         window.history.replaceState(null, "", url);
     },
@@ -99,16 +94,26 @@ export function Terminal({ mode = "home" }: { mode?: Mode }) {
       let next: TermState = {
         ...cur,
         cwd: res.cwd,
+        prev: res.cwd.join("/") !== cur.cwd.join("/") ? cur.cwd : cur.prev,
         suggestions: res.suggestions,
         history: record && cmd.trim() ? [...cur.history, cmd.trim()] : cur.history,
         entries: [...cur.entries, { id: idRef.current++, cwd: cur.cwd, cmd, lines: res.lines }],
       };
       for (const e of res.effects) {
         if (e.type === "open") next = { ...next, slug: e.slug, open: true };
-        else if (e.type === "close") next = { ...next, open: false };
         else if (e.type === "clear") next = { ...next, entries: [{ id: idRef.current++, cwd: [], lines: motd(true) }] };
         else if (e.type === "theme") setTheme(e.value);
-        else if (e.type === "copy") navigator.clipboard?.writeText(e.text).catch(() => {});
+        else if (e.type === "copy") {
+          // Report what really happened (blocked clipboard, plain http, old browser -> "copy failed").
+          const report = (ok: boolean) => {
+            const cur = sRef.current;
+            const last = cur.entries[cur.entries.length - 1];
+            if (!last) return;
+            commit({ ...cur, entries: [...cur.entries.slice(0, -1), { ...last, lines: [...last.lines, copyLine(ok)] }] });
+          };
+          if (navigator.clipboard) navigator.clipboard.writeText(e.text).then(() => report(true), () => report(false));
+          else queueMicrotask(() => report(false));
+        }
         else if (e.type === "url") {
           if (e.newTab) window.open(e.href, "_blank", "noopener");
           else router.push(e.href);
@@ -180,7 +185,11 @@ export function Terminal({ mode = "home" }: { mode?: Mode }) {
 
   useEffect(() => {
     if (mode === "notfound") {
-      const path = decodeURIComponent(window.location.pathname).replace(/^\/+/, "");
+      let path = window.location.pathname;
+      try {
+        path = decodeURIComponent(path);
+      } catch {} // malformed %-escape: show it raw instead of crashing
+      path = path.replace(/^\/+/, "");
       // Always an error here, even if the path happens to exist in the virtual FS.
       const lines: Line[] = [{ segs: [{ text: `cd: no such file or directory: ${path}`, tone: "amber" }] }];
       commit({ ...sRef.current, entries: [{ id: idRef.current++, cwd: [], cmd: `cd ${path}`, lines }] });
@@ -215,7 +224,9 @@ export function Terminal({ mode = "home" }: { mode?: Mode }) {
     };
     window.addEventListener("term:run", onRun);
     window.addEventListener("keydown", onKey);
+    connectTerminal().forEach((cmd) => onRun(new CustomEvent("term:run", { detail: cmd })));
     return () => {
+      disconnectTerminal();
       window.removeEventListener("term:run", onRun);
       window.removeEventListener("keydown", onKey);
     };
@@ -340,7 +351,7 @@ export function Terminal({ mode = "home" }: { mode?: Mode }) {
         if (!t.closest("button,a,aside") && !window.getSelection()?.toString()) inputRef.current?.focus();
       }}
       className={`flex flex-col gap-2 rounded-lg border border-term-border bg-term-bg p-2 font-mono text-[12px] leading-[20px] md:text-[14px] md:leading-[24px] ${
-        mode === "home" ? "h-[70vh] md:h-[640px]" : "h-[420px]"
+        mode === "home" ? "h-full" : "h-[420px]"
       }`}
     >
       <div className="flex h-10 shrink-0 items-center justify-between rounded-sm bg-term-pane px-4">
