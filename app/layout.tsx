@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Doto, Instrument_Sans, Martian_Mono } from "next/font/google";
 import { site } from "@/src/content";
 import { DotGrid } from "@/src/components/DotGrid";
-import { themeScript } from "@/src/lib/theme";
+import { PostItMotion } from "@/src/components/PostItMotion";
 import { siteUrl } from "@/src/lib/url";
 import "./globals.css";
 
@@ -21,12 +21,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image" },
 };
 
-export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F1F2EE" },
-    { media: "(prefers-color-scheme: dark)", color: "#0B0F0C" },
-  ],
-};
+export const viewport: Viewport = { themeColor: "#F1F2EE" };
 
 const personLd = {
   "@context": "https://schema.org",
@@ -44,11 +39,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      suppressHydrationWarning
       className={`${bricolage.variable} ${instrument.variable} ${martian.variable} ${doto.variable} antialiased`}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(personLd).replace(/</g, "\\u003c") }}
@@ -56,6 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body id="top" className="min-h-screen">
         <DotGrid />
+        <PostItMotion />
         {children}
       </body>
     </html>

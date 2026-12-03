@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { copy, type Project } from "@/src/content";
+import { copy, easterEggs } from "@/src/content";
+import { TitleBar } from "./TerminalShell";
 import {
   bootLines,
   copyLine,
@@ -11,17 +11,17 @@ import {
   cwdFromParam,
   findProject,
   motd,
-  promptLabel,
-  promptUser,
+  promptFor,
   run as runEngine,
   urlQuery,
+  welcomeChips,
+  welcomeCmd,
+  welcomeGhost,
+  welcomeLines,
   type Line,
   type Seg,
   type Tone,
 } from "@/src/terminal/engine";
-import { setTheme } from "@/src/lib/theme";
-import { ProjectMedia } from "./ProjectMedia";
-import { connectTerminal, disconnectTerminal } from "./termBus";
 
 interface Entry {
   id: number;
@@ -35,8 +35,6 @@ interface TermState {
   history: string[];
   prev: string[] | null; // previous folder, for `cd -`
   suggestions: string[];
-  slug: string | null; // last opened project (kept while the pane animates closed)
-  open: boolean;
 }
 
 type Mode = "home" | "notfound";
@@ -49,13 +47,17 @@ const tone: Record<Tone, string> = {
 };
 
 const initialState = (mode: Mode): TermState => ({
-  entries: mode === "home" ? [{ id: 0, cwd: [], lines: motd() }] : [],
+  entries:
+    mode === "home"
+      ? [
+          { id: 0, cwd: [], lines: motd() },
+          { id: 1, cwd: [], cmd: welcomeCmd, lines: welcomeLines() },
+        ]
+      : [],
   cwd: [],
   history: [],
-  suggestions: mode === "home" ? ["ls", "cd projects", "help"] : ["ls", "cd ~", "open work"],
-  slug: null,
+  suggestions: mode === "home" ? welcomeChips : ["ls", "cd ~", "open work"],
   prev: null,
-  open: false,
 });
 
 
@@ -68,19 +70,19 @@ export function Terminal({ mode = "home" }: { mode?: Mode }) {
   const [ghost, setGhost] = useState(mode === "home");
   const [focused, setFocused] = useState(false);
   const [booting, setBooting] = useState(mode === "home");
-  const idRef = useRef(1);
+  const [max, setMax] = useState(false);
+  const idRef = useRef(2);
   const histIdx = useRef<number | null>(null);
   const comp = useRef<{ list: string[]; i: number } | null>(null);
   const outRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const rootRef = useRef<HTMLElement>(null);
 
   const commit = useCallback(
     (next: TermState) => {
       sRef.current = next;
       setS(next);
       if (mode !== "home") return;
-      const url = `${window.location.pathname}${urlQuery(next.cwd, next.open ? next.slug : null)}${window.location.hash}`;
+      const url = `${window.location.pathname}${urlQuery(next.cwd)}${window.location.hash}`;
       if (url !== `${window.location.pathname}${window.location.search}${window.location.hash}`)
         window.history.replaceState(null, "", url);
     },
@@ -100,9 +102,7 @@ export function Terminal({ mode = "home" }: { mode?: Mode }) {
         entries: [...cur.entries, { id: idRef.current++, cwd: cur.cwd, cmd, lines: res.lines }],
       };
       for (const e of res.effects) {
-        if (e.type === "open") next = { ...next, slug: e.slug, open: true };
-        else if (e.type === "clear") next = { ...next, entries: [{ id: idRef.current++, cwd: [], lines: motd(true) }] };
-        else if (e.type === "theme") setTheme(e.value);
+        if (e.type === "clear") next = { ...next, entries: [{ id: idRef.current++, cwd: [], lines: motd(true) }] };
         else if (e.type === "copy") {
           // Report what really happened (blocked clipboard, plain http, old browser -> "copy failed").
           const report = (ok: boolean) => {
@@ -123,10 +123,6 @@ export function Terminal({ mode = "home" }: { mode?: Mode }) {
     },
     [commit, router],
   );
-
-  const closePreview = useCallback(() => {
-    if (sRef.current.open) commit({ ...sRef.current, open: false });
-  }, [commit]);
 
   const submit = useCallback(
     (cmd: string) => {
@@ -176,12 +172,11 @@ export function Terminal({ mode = "home" }: { mode?: Mode }) {
   const syncFromUrl = useCallback(() => {
     const params = new URLSearchParams(window.location.search);
     const cwd = cwdFromParam(params.get("cd"));
-    const slug = findProject(params.get("open") ?? "")?.slug ?? null;
-    const cur = sRef.current;
-    if (cwd.join("/") !== cur.cwd.join("/")) run(`cd ~/${cwd.join("/")}`, { record: false });
-    if (slug && (slug !== cur.slug || !cur.open)) run(`open ${slug}`, { record: false });
-    else if (!slug && cur.open) closePreview();
-  }, [run, closePreview]);
+    // old ?open=<slug> links go to the project page
+    const slug = findProject(params.get("open") ?? "")?.slug;
+    if (slug) return router.replace(`/work/${slug}`);
+    if (cwd.join("/") !== sRef.current.cwd.join("/")) run(`cd ~/${cwd.join("/")}`, { record: false });
+  }, [run, router]);
 
   useEffect(() => {
     if (mode === "notfound") {
@@ -213,29 +208,40 @@ export function Terminal({ mode = "home" }: { mode?: Mode }) {
     return () => clearTimeout(t);
   }, [booting]);
 
-  // Work-section links and Esc.
+  // Window buttons: close and minimize only joke; maximize really fills the screen (Esc to leave).
+  const say = useCallback(
+    (lines: Line[]) => {
+      const cur = sRef.current;
+      commit({ ...cur, entries: [...cur.entries, { id: idRef.current++, cwd: cur.cwd, lines }] });
+    },
+    [commit],
+  );
+  const onWindow = (a: "close" | "minimize" | "maximize") => {
+    const w = easterEggs.window;
+    if (a === "close")
+      say([
+        { segs: [{ text: w.close, tone: "amber" }] },
+        { segs: [{ text: `${w.closeTry} `, tone: "muted" }, { text: "sudo hire aryan", tone: "prompt", run: "sudo hire aryan" }] },
+      ]);
+    else if (a === "minimize") say([{ segs: [{ text: w.minimize, tone: "muted" }] }]);
+    else {
+      say([{ segs: [{ text: max ? w.restore : w.maximize, tone: "muted" }] }]);
+      setMax(!max);
+    }
+  };
   useEffect(() => {
-    const onRun = (e: Event) => {
-      rootRef.current?.scrollIntoView({ block: "start" });
-      typeAndRun((e as CustomEvent<string>).detail);
-    };
+    if (!max) return;
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") closePreview();
+      if (e.key === "Escape") setMax(false);
     };
-    window.addEventListener("term:run", onRun);
     window.addEventListener("keydown", onKey);
-    connectTerminal().forEach((cmd) => onRun(new CustomEvent("term:run", { detail: cmd })));
-    return () => {
-      disconnectTerminal();
-      window.removeEventListener("term:run", onRun);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [typeAndRun, closePreview]);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [max]);
 
   useLayoutEffect(() => {
     const el = outRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [s.entries, booting]);
+  }, [s.entries, booting, max]);
 
   const setValue = (v: string) => {
     setInput(v);
@@ -248,7 +254,7 @@ export function Terminal({ mode = "home" }: { mode?: Mode }) {
     const { history, cwd } = sRef.current;
     if (e.key === "Enter") {
       e.preventDefault();
-      submit(input || (ghost ? "ls" : ""));
+      submit(input || (ghost ? welcomeGhost : ""));
     } else if (e.key === "Tab") {
       if (!input.trim()) return; // let Tab leave the terminal
       e.preventDefault();
@@ -315,7 +321,7 @@ export function Terminal({ mode = "home" }: { mode?: Mode }) {
         key={k}
         type="button"
         onClick={() => typeAndRun(l.run!)}
-        className="block w-full text-left whitespace-pre-wrap hover:bg-term-hl"
+        className={`-mx-2 block w-[calc(100%+16px)] px-2 text-left whitespace-pre-wrap hover:bg-term-hl ${l.hl ? "bg-term-hl" : ""}`}
       >
         {l.segs.map((sg, i) => (
           <span key={i} className={tone[sg.tone ?? "text"]}>
@@ -331,47 +337,36 @@ export function Terminal({ mode = "home" }: { mode?: Mode }) {
 
   const prompt = (cwd: string[]) => (
     <>
-      <span className="text-term-prompt">{promptUser}</span>
-      <span className="text-term-text"> {promptLabel(cwd)} %</span>
+      <span className="text-term-prompt">{promptFor(cwd)}</span>
+      <span className="text-term-text"> %</span>
     </>
   );
 
-  const project: Project | undefined = s.slug ? findProject(s.slug) : undefined;
   const chips = [...new Set(s.suggestions)];
   const mobileChips = ["ls", "cd ..", "contact"].filter((c) => !chips.includes(c));
 
   return (
     <section
-      ref={rootRef}
       id="terminal"
       aria-label="Interactive terminal"
       data-no-glow
       onClick={(e) => {
         const t = e.target as HTMLElement;
-        if (!t.closest("button,a,aside") && !window.getSelection()?.toString()) inputRef.current?.focus();
+        if (!t.closest("button,a") && !window.getSelection()?.toString()) inputRef.current?.focus();
       }}
-      className={`flex flex-col gap-2 rounded-lg border border-term-border bg-term-bg p-2 font-mono text-[12px] leading-[20px] md:text-[14px] md:leading-[24px] ${
-        mode === "home" ? "h-full" : "h-[420px]"
+      className={`flex flex-col gap-2 rounded-lg bg-term-bg p-2 font-mono text-[12px] leading-[20px] md:text-[14px] md:leading-[24px] ${
+        max ? "fixed inset-3 z-50 md:inset-8" : mode === "home" ? "h-full" : "h-[420px]"
       }`}
     >
-      <div className="flex h-10 shrink-0 items-center justify-between rounded-sm bg-term-pane px-4">
-        <span className="truncate text-[11px] text-term-muted">
-          {promptUser}: {s.cwd.length ? `~/${s.cwd.join("/")}` : "~"}
-        </span>
-        {s.open && (
-          <button type="button" onClick={closePreview} className="hidden text-[11px] text-term-muted hover:text-term-text md:block">
-            esc CLOSE PREVIEW
-          </button>
-        )}
-      </div>
+      <TitleBar onAction={onWindow} />
 
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col rounded-sm bg-term-pane">
-          <div ref={outRef} role="log" aria-live="polite" aria-label="Terminal output" className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 break-words">
+      <div className="flex min-h-0 flex-1 overflow-hidden rounded-sm bg-term-pane">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div ref={outRef} role="log" aria-live="polite" aria-label="Terminal output" className="scroll-term min-h-0 flex-1 overflow-y-auto px-4 pt-4 break-words md:px-5">
             {booting
               ? bootLines().map(renderLine)
               : s.entries.map((e) => (
-                  <div key={e.id} className="mb-2">
+                  <div key={e.id} className="mb-3">
                     {e.cmd !== undefined && (
                       <div className="whitespace-pre-wrap">
                         {prompt(e.cwd)} <span className="text-term-text">{e.cmd}</span>
@@ -382,10 +377,10 @@ export function Terminal({ mode = "home" }: { mode?: Mode }) {
                 ))}
           </div>
 
-          <div className="shrink-0 px-4 pb-3">
+          <div className="shrink-0 px-4 pb-3 md:px-5">
             <label className="flex items-center whitespace-pre">
               <span className="sr-only">Terminal command</span>
-              {prompt(s.cwd)}{" "}
+              {prompt(s.cwd)}
               <span className="relative ml-[1ch] min-w-0 flex-1">
                 <input
                   ref={inputRef}
@@ -420,66 +415,25 @@ export function Terminal({ mode = "home" }: { mode?: Mode }) {
                     }`}
                   />
                   {/* pseudo-element: decorative placeholder, not content */}
-                  {ghost && !input && <span className="ml-1 text-term-ghost after:content-['ls']" />}
+                  {ghost && !input && <span className="ml-1 text-term-ghost after:content-['cd_projects']" />}
                 </span>
               </span>
             </label>
           </div>
 
-          <div className="flex shrink-0 gap-2 overflow-x-auto border-t border-term-hl px-4 py-3" aria-label="Suggested commands">
-            {chips.map((c) => (
-              <Chip key={c} cmd={c} onRun={typeAndRun} />
-            ))}
-            {mobileChips.map((c) => (
-              <Chip key={c} cmd={c} onRun={typeAndRun} className="md:hidden" />
-            ))}
+          <div className="shrink-0 border-t border-term-hl px-4 py-3 md:px-5" aria-label="Suggested commands" role="group">
+            <span className="mb-2 block text-[11px] tracking-[0.04em] text-term-muted uppercase">{copy.termTry}</span>
+            <div className="scroll-term flex gap-2 overflow-x-auto">
+              {chips.map((c) => (
+                <Chip key={c} cmd={c} onRun={typeAndRun} />
+              ))}
+              {mobileChips.map((c) => (
+                <Chip key={c} cmd={c} onRun={typeAndRun} className="md:hidden" />
+              ))}
+            </div>
           </div>
         </div>
 
-        <aside
-          aria-label="Project preview"
-          inert={!s.open}
-          className={`motion-ok fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto rounded-t-lg bg-term-pane p-2 transition-transform duration-200 md:static md:z-auto md:max-h-none md:translate-y-0 md:overflow-hidden md:rounded-sm md:p-0 md:transition-[width,margin] ${
-            s.open ? "translate-y-0 md:ml-2 md:w-[568px]" : "translate-y-full md:ml-0 md:w-0"
-          }`}
-        >
-          {project && (
-            <div key={project.slug} className="fade-in flex flex-col gap-4 md:h-full md:w-[568px] md:overflow-y-auto md:p-2">
-              <ProjectMedia project={project} term sizes="(min-width: 768px) 552px, 100vw" frameClass="rounded-sm md:rounded-none" />
-              <div className="flex flex-col gap-3 px-2 pb-2">
-                <div className="flex items-start justify-between gap-4">
-                  <span className="text-[11px] tracking-[0.02em] text-term-muted uppercase">
-                    {copy.kindLabel[project.kind]} · {copy.statusLabel[project.status]}
-                  </span>
-                  <button type="button" onClick={closePreview} className="text-[11px] text-term-muted hover:text-term-text md:hidden">
-                    CLOSE
-                  </button>
-                </div>
-                <h2 className="font-display text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-term-text md:text-[36px]">
-                  {project.title}
-                </h2>
-                <p className="font-sans text-[15px] leading-[1.5] text-term-text">{project.oneLiner}</p>
-                <div className="flex flex-wrap gap-x-6 gap-y-2 text-[12px] uppercase">
-                  {project.links.live && (
-                    <a href={project.links.live} target="_blank" rel="noopener noreferrer" className="text-term-prompt underline underline-offset-4">
-                      OPEN LIVE →
-                    </a>
-                  )}
-                  {project.caseStudy && (
-                    <Link href={`/work/${project.slug}`} className="text-term-prompt underline underline-offset-4">
-                      CASE STUDY →
-                    </Link>
-                  )}
-                  {project.links.code && (
-                    <a href={project.links.code} target="_blank" rel="noopener noreferrer" className="text-term-prompt underline underline-offset-4">
-                      CODE →
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-        </aside>
       </div>
     </section>
   );
@@ -490,7 +444,7 @@ function Chip({ cmd, onRun, className = "" }: { cmd: string; onRun: (c: string) 
     <button
       type="button"
       onClick={() => onRun(cmd)}
-      className={`shrink-0 border border-term-muted px-3 py-1 text-[12px] leading-[20px] whitespace-nowrap text-term-text hover:bg-term-hl ${className}`}
+      className={`min-h-11 shrink-0 border border-term-muted px-3 text-[12px] leading-[20px] whitespace-nowrap text-term-text hover:bg-term-hl md:min-h-9 ${className}`}
     >
       {cmd}
     </button>

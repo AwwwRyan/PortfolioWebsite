@@ -1,23 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { runInTerminal } from "./termBus";
-
-/** Opens a project in the terminal preview; without JS the href restores it from the URL. */
-export function OpenInTerminal({ slug, className, children }: { slug: string; className?: string; children: ReactNode }) {
-  return (
-    <a
-      href={`/?open=${slug}#terminal`}
-      className={className}
-      onClick={(e) => {
-        e.preventDefault();
-        runInTerminal(`open ${slug}`);
-      }}
-    >
-      {children}
-    </a>
-  );
-}
+import { useState } from "react";
 
 /** mailto: link that also copies the address. */
 export function EmailLink({ email, className }: { email: string; className?: string }) {
@@ -39,7 +22,7 @@ export function EmailLink({ email, className }: { email: string; className?: str
       >
         {email}
       </a>
-      <span className="label text-accent" aria-live="polite">
+      <span className="label" aria-live="polite">
         {copied ? "✓ COPIED" : ""}
       </span>
     </span>

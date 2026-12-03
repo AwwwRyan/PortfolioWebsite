@@ -25,11 +25,10 @@ export interface Seg {
 export interface Line {
   segs: Seg[];
   run?: string; // whole row is clickable
+  hl?: boolean; // highlighted row (first screen points at projects/)
 }
 export type Effect =
-  | { type: "open"; slug: string }
   | { type: "clear" }
-  | { type: "theme"; value?: "light" | "dark" }
   | { type: "copy"; text: string }
   | { type: "url"; href: string; newTab?: boolean };
 export interface Result {
@@ -86,7 +85,7 @@ function changeLines(ref: string): Line[] {
 
 function projectLines(p: Project): Line[] {
   const out = [
-    line(seg(`${copy.kindLabel[p.kind]} · ${copy.statusLabel[p.status]} · ${p.year}`, "muted")),
+    line(seg(copy.kindLabel[p.kind], "muted")),
     line(seg(p.title)),
     line(seg(p.description, "muted")),
   ];
@@ -114,11 +113,8 @@ export const copyLine = (ok: boolean): Line =>
     ? line(seg("✓ copied", "prompt"), seg(" email to clipboard", "muted"))
     : line(seg("copy failed", "amber"), seg(" — the email is shown above", "muted"));
 
-/** ?cd=projects/games&open=merge-blast, built by hand so slashes stay readable (names are URL-safe slugs). */
-export function urlQuery(cwd: string[], open: string | null): string {
-  const qs = [cwd.length ? `cd=${cwd.join("/")}` : "", open ? `open=${open}` : ""].filter(Boolean).join("&");
-  return qs ? `?${qs}` : "";
-}
+/** ?cd=projects/games, built by hand so slashes stay readable (names are URL-safe slugs). */
+export const urlQuery = (cwd: string[]) => (cwd.length ? `?cd=${cwd.join("/")}` : "");
 
 function buildFs(): FsDir {
   const file = (dir: string[], name: string, desc: string, body: () => Line[], project?: Project): FsFile => ({
@@ -141,13 +137,13 @@ function buildFs(): FsDir {
     path: [],
     desc: "",
     children: [
-      dir([], "experience", "one file per role", (p) =>
+      dir([], "experience", `${experience.length} roles · AI, products, logistics, mobile`, (p) =>
         experience.map((e) => file(p, e.file, titleOf(e.ref), () => changeLines(e.ref))),
       ),
-      dir([], "education", "degrees", (p) =>
+      dir([], "education", "MCA · NMIMS · BSc CS · Mithibai", (p) =>
         education.map((e) => file(p, e.file, titleOf(e.ref), () => changeLines(e.ref))),
       ),
-      dir([], "projects", "products, games, other", (pp) =>
+      dir([], "projects", "products · games · other", (pp) =>
         (Object.keys(kindDir) as Kind[]).map((k) =>
           dir(pp, kindDir[k], kindDesc[k], (p) =>
             projects
@@ -156,13 +152,13 @@ function buildFs(): FsDir {
           ),
         ),
       ),
-      file([], "changelog.md", "career as git log, newest first", () =>
+      file([], "changelog.md", "career, newest first", () =>
         changelog.flatMap((c, i) => [...(i ? [blank()] : []), ...changeLines(c.version)]),
       ),
       file([], "stack.md", "daily drivers", () =>
         dailyDrivers.map((d) => line(seg(`${d.key}  `, "prompt"), seg(d.name), seg(`  ${d.use}`, "muted"))),
       ),
-      file([], "contact.txt", "email and links", contactLines),
+      file([], "contact.txt", site.email, contactLines),
     ],
   };
 }
@@ -215,14 +211,15 @@ export const findProject = (slug: string) => projects.find((p) => p.slug === slu
 const runFor = (n: FsNode) =>
   n.type === "dir" ? `cd ${pathStr(n.path)}` : n.project ? `open ${n.project.slug}` : `cat ${pathStr(n.path)}`;
 
-function listRows(nodes: FsNode[]): Line[] {
+function listRows(nodes: FsNode[], hl?: string): Line[] {
   const width = Math.max(...nodes.map((n) => n.name.length + (n.type === "dir" ? 1 : 0)));
   return nodes.map((n) => {
     const label = n.type === "dir" ? `${n.name}/` : n.name;
     return {
       run: runFor(n),
+      hl: n.name === hl || undefined,
       segs: [
-        seg(n.type === "dir" ? "drwxr-xr-x  " : "-rw-r--r--  ", "muted"),
+        seg(n.type === "dir" ? "drwxr-x  " : "-rw-r--  ", "muted"),
         seg(label, n.type === "dir" ? "prompt" : "text"),
         seg(`${" ".repeat(width - label.length)}  ${n.desc}`, "muted"),
       ],
@@ -242,23 +239,22 @@ function treeRows(dir: FsDir, prefix = ""): Line[] {
   });
 }
 
-export const promptLabel = (cwd: string[]) => (cwd.length ? cwd[cwd.length - 1] : "~");
-export const promptUser = `${site.prompt.user}@${site.prompt.host}`;
+/** `aryan`, `aryan/projects`, `aryan/projects/games` (the prompt adds " %"). */
+export const promptFor = (cwd: string[]) => [site.prompt, ...cwd].join("/");
 
 export function motd(collapsed = false): Line[] {
   if (collapsed) return [line(seg(`${site.name} — ${site.intro}`, "muted"))];
   return [
-    line(seg(site.name), seg(`  ${site.role.toLowerCase()} · ${site.location}`, "muted")),
-    line(seg(site.intro, "muted")),
-    line(
-      seg("type ", "muted"),
-      seg("help", "prompt", { run: "help" }),
-      seg(" or click anything. start with ", "muted"),
-      seg("ls", "prompt", { run: "ls" }),
-      seg(".", "muted"),
-    ),
+    line(seg(site.name), seg(` — ${site.role.toLowerCase()} · ${site.location}`, "muted")),
+    line(seg("Folders below are clickable. Or type ", "muted"), seg("help", "prompt", { run: "help" }), seg(".", "muted")),
   ];
 }
+
+/** First screen: the `ls -l` of ~ that runs on load, with projects/ highlighted. */
+export const welcomeCmd = "ls -l";
+export const welcomeGhost = "cd projects";
+export const welcomeChips = ["cd projects", "open sitback", "cat changelog.md", "contact"];
+export const welcomeLines = (): Line[] => listRows(root.children, "projects");
 
 export function bootLines(): Line[] {
   const files = allNodes().filter((n) => n.type === "file").length;
@@ -285,12 +281,11 @@ const help: [string, string, boolean][] = [
   ["ls [path]", "list a folder", true],
   ["cd <path>", "change folder (cd .. / cd ~)", false],
   ["tree [path]", "show the whole filesystem", true],
-  ["open <project>", "preview a project", false],
+  ["open <project>", "open a project's page", false],
   ["cat <file>", "print a file", false],
   ["whoami", "one-line intro", true],
   ["contact", "email + links, copies the email", true],
   ["resume", "open the PDF", true],
-  ["theme [light|dark]", "switch theme", true],
   ["history", "numbered command history", true],
   ["clear", "clear the screen (ctrl+l)", true],
   ["pwd", "print the current folder", true],
@@ -301,7 +296,7 @@ const helpGroups: [string, string[]][] = [
   ["navigate", ["ls", "cd", "tree", "pwd"]],
   ["read", ["open", "cat", "whoami"]],
   ["reach me", ["contact", "resume"]],
-  ["system", ["theme", "history", "clear", "echo", "date"]],
+  ["system", ["history", "clear", "echo", "date"]],
 ];
 
 const commands: Record<string, Handler> = {
@@ -345,10 +340,10 @@ const commands: Record<string, Handler> = {
       if (node?.type === "dir") return err(`open: ${target}: is a folder, try cd ${target}`);
       return err(`open: no such project: ${target}`);
     }
+    // Opens the project's own page (same tab; Back returns to this folder).
     return {
-      lines: [line(seg("→ opened in preview (esc to close)", "muted"))],
-      effects: [{ type: "open", slug: f.project.slug }],
-      // next project, its details, then a way back
+      lines: [line(seg(`→ opening /work/${f.project.slug}`, "muted"))],
+      effects: [{ type: "url", href: `/work/${f.project.slug}` }],
       suggestions: ((n) => [...n.slice(0, -1), `cat ${f.name}`, n[n.length - 1]])(nearby(f, state.cwd, 1)),
     };
   },
@@ -375,15 +370,6 @@ const commands: Record<string, Handler> = {
     lines: [line(seg("→ opening resume.pdf in a new tab", "muted"))],
     effects: [{ type: "url", href: site.links.resume, newTab: true }],
   }),
-
-  theme: ({ args }) => {
-    const v = args[0]?.toLowerCase();
-    if (v && v !== "light" && v !== "dark") return err("usage: theme [light|dark]");
-    return {
-      lines: [line(seg(v ? `→ theme set to ${v}` : "→ theme switched", "muted"))],
-      effects: [{ type: "theme", value: v as "light" | "dark" | undefined }],
-    };
-  },
 
   help: () => ({
     lines: helpGroups.flatMap(([group, names], gi) => [

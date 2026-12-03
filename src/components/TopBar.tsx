@@ -1,30 +1,28 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { site } from "@/src/content";
-import { Clock, ThemeToggle } from "./TopBarControls";
-import { QuickLinks } from "./QuickLinks";
+import { site, copy } from "@/src/content";
+import { HeaderName } from "./HeaderName";
 
-/** 72px top bar. Centre: quick links, or what the page passes (project pages pass a breadcrumb). */
-export function TopBar({ center }: { center?: ReactNode }) {
+/** 80px sticky header, same on every page: [as] logo (+ name once the page heading scrolls away), Work / Changelog / Contact. */
+export function TopBar() {
   return (
-    <header className="border-b border-rule">
-      <div className="wrap flex h-[72px] items-center justify-between gap-6">
-        <div className="flex items-center gap-4">
-          <Link href="/" className="flex items-center gap-3">
-            <span className="font-dot text-[24px] leading-none font-black tracking-[0.04em] text-accent">AS</span>
-            <span className="label hidden text-ink md:inline">{site.name}</span>
-          </Link>
-          <span className="md:hidden">
-            <Clock />
-          </span>
+    <header className="sticky top-0 z-40 border-b-2 border-ink bg-paper">
+      <div className="wrap flex h-20 items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-4">
+        <Link href="/" className="font-display shrink-0 text-[34px] leading-none tracking-[-0.04em]">
+          <span className="font-semibold text-green-deep">[</span>
+          <span className="font-extrabold">as</span>
+          <span className="font-semibold text-green-deep">]</span>
+          <span className="sr-only"> {site.name}, home</span>
+        </Link>
+        <HeaderName name={site.name} />
         </div>
-        <div className="label hidden min-w-0 truncate text-muted lg:block">{center ?? <QuickLinks />}</div>
-        <div className="flex items-center gap-6">
-          <ThemeToggle />
-          <span className="hidden md:inline">
-            <Clock />
-          </span>
-        </div>
+        <nav aria-label="Main" className="flex gap-2 md:gap-3">
+          {copy.nav.map((n) => (
+            <a key={n.label} href={n.href} className={`btn paint-${n.paint} px-3 text-[11px] md:px-4 md:text-[12px]`}>
+              {n.label}
+            </a>
+          ))}
+        </nav>
       </div>
     </header>
   );

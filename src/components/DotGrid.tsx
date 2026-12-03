@@ -3,14 +3,18 @@
 import { useEffect, useRef } from "react";
 
 const STEP = 24;
-const RADIUS = 170;
-const TRAIL = 10; // points in the liquid tail
+const RADIUS = 150;
+const DOT_R = 1.3;
+const TRAIL = 5; // points in the (deliberately faint) liquid tail
 const IDLE_MS = 120; // pointer counts as "moving" for this long after the last event
+const DOT = "#BAC4BB";
+const ACCENT = "#3DDC84";
 
 /**
- * Fixed page background: CSS dashed lines + canvas dots.
- * While the mouse moves, a spring-driven trail of glow flows behind it; dots under it swell, turn accent,
- * get pushed aside and ripple. Stationary mouse = no glow (it fades out).
+ * Fixed page background: 24px canvas dot grid.
+ * While the mouse moves, dots near it grow (up to 2.5x) and turn green, a soft glow (<=12%) follows,
+ * and a short, faint spring trail flows behind. Stationary mouse = nothing (it fades out).
+ * Off on touch, with reduced motion, and over the terminal.
  */
 export function DotGrid() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -18,15 +22,13 @@ export function DotGrid() {
   useEffect(() => {
     const canvas = ref.current!;
     const ctx = canvas.getContext("2d")!;
-    const base = document.createElement("canvas"); // static dot grid, redrawn on resize/theme
+    const base = document.createElement("canvas"); // static dot grid, redrawn on resize
     const bctx = base.getContext("2d")!;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const fine = matchMedia("(hover: hover) and (pointer: fine)");
     let w = 0;
     let h = 0;
     let dpr = 1;
-    let dot = "";
-    let accent = "";
     let frame = 0;
     let last = 0;
     let energy = 0; // 0..1, glow strength; only rises while moving
@@ -34,21 +36,15 @@ export function DotGrid() {
     const ptr = { x: 0, y: 0, on: false };
     const trail = Array.from({ length: TRAIL }, () => ({ x: 0, y: 0, vx: 0, vy: 0 }));
 
-    const readColors = () => {
-      const cs = getComputedStyle(document.documentElement);
-      dot = cs.getPropertyValue("--grid-dot").trim();
-      accent = cs.getPropertyValue("--accent").trim();
-    };
-
     const drawBase = () => {
       base.width = w * dpr;
       base.height = h * dpr;
       bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      bctx.fillStyle = dot;
+      bctx.fillStyle = DOT;
       for (let y = 0; y <= h; y += STEP)
         for (let x = 0; x <= w; x += STEP) {
           bctx.beginPath();
-          bctx.arc(x, y, 1.2, 0, Math.PI * 2);
+          bctx.arc(x, y, DOT_R, 0, Math.PI * 2);
           bctx.fill();
         }
     };
@@ -78,8 +74,8 @@ export function DotGrid() {
         const f = 1 - i / TRAIL;
         const r = RADIUS * (0.55 + 0.45 * f);
         const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-        g.addColorStop(0, hexA(accent, 0.05 * f * energy));
-        g.addColorStop(1, hexA(accent, 0));
+        g.addColorStop(0, hexA(ACCENT, (i === 0 ? 0.12 : 0.03) * f * energy));
+        g.addColorStop(1, hexA(ACCENT, 0));
         ctx.fillStyle = g;
         ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
       }
@@ -101,13 +97,13 @@ export function DotGrid() {
             // pushed away from the head like water, plus a travelling ripple
             const hx = x - head.x, hy = y - head.y;
             const d = Math.hypot(hx, hy) || 1;
-            const push = k * (speed * 0.5 + Math.sin(d * 0.06 - t * 0.008) * 1.5);
+            const push = k * (speed * 0.2 + Math.sin(d * 0.06 - t * 0.008) * 0.6);
             dx = (hx / d) * push;
             dy = (hy / d) * push;
           }
           ctx.beginPath();
-          ctx.arc(x + dx, y + dy, 1.2 * (1 + 2 * k), 0, Math.PI * 2);
-          ctx.fillStyle = k > 0.02 ? mix(dot, accent, Math.min(1, k * 1.3)) : dot;
+          ctx.arc(x + dx, y + dy, DOT_R * (1 + 1.5 * k), 0, Math.PI * 2);
+          ctx.fillStyle = k > 0.02 ? mix(DOT, ACCENT, Math.min(1, k * 1.3)) : DOT;
           ctx.fill();
         }
       }
@@ -174,20 +170,12 @@ export function DotGrid() {
       kick();
     };
 
-    readColors();
     resize();
-    const mo = new MutationObserver(() => {
-      readColors();
-      drawBase();
-      draw(performance.now());
-    });
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     window.addEventListener("resize", resize);
     window.addEventListener("pointermove", onMove, { passive: true });
     document.documentElement.addEventListener("pointerleave", onLeave);
     return () => {
       cancelAnimationFrame(frame);
-      mo.disconnect();
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onMove);
       document.documentElement.removeEventListener("pointerleave", onLeave);
@@ -196,7 +184,6 @@ export function DotGrid() {
 
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10">
-      <div className="grid-lines absolute inset-0" />
       <canvas ref={ref} className="absolute inset-0 h-full w-full" />
     </div>
   );

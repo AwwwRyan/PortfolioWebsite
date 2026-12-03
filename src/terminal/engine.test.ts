@@ -17,8 +17,9 @@ test("resolve: case-insensitive, trailing slash, ~ and ..", () => {
 
 test("ls lists the root with perms and descriptions", () => {
   const r = run("ls", at());
-  assert.match(text(r), /drwxr-xr-x\s+projects\//);
-  assert.match(text(r), /-rw-r--r--\s+changelog\.md/);
+  assert.match(text(r), /drwxr-x\s+projects\/\s+products · games · other/);
+  assert.match(text(r), /-rw-r--\s+changelog\.md/);
+  assert.match(text(r), /experience\/\s+3 roles/);
   assert.deepEqual(r.suggestions, ["cd projects", "cat changelog.md", "contact"]);
   assert.equal(r.lines.find((l) => l.segs[1].text === "projects/")?.run, "cd ~/projects");
 });
@@ -26,7 +27,7 @@ test("ls lists the root with perms and descriptions", () => {
 test("cd changes directory and suggests opens inside games/", () => {
   const r = run("cd projects/games", at());
   assert.deepEqual(r.cwd, ["projects", "games"]);
-  assert.deepEqual(r.suggestions, ["open merge-blast", "open hodl", "cd .."]);
+  assert.deepEqual(r.suggestions, ["open merge-blast", "open wordsprout", "cd .."]);
   assert.deepEqual(run("cd", at(["projects"])).cwd, []);
   assert.deepEqual(run("cd ..", at(["projects", "games"])).cwd, ["projects"]);
 });
@@ -40,10 +41,10 @@ test("unknown path and command messages", () => {
   assert.doesNotMatch(text(run("xyzzyq", at())), /did you mean/);
 });
 
-test("open works from anywhere by slug and emits an effect", () => {
+test("open works from anywhere by slug and goes to the project page", () => {
   const r = run("open merge-blast", at(["experience"]));
-  assert.deepEqual(r.effects, [{ type: "open", slug: "merge-blast" }]);
-  assert.match(text(r), /opened in preview/);
+  assert.deepEqual(r.effects, [{ type: "url", href: "/work/merge-blast" }]);
+  assert.match(text(r), /opening \/work\/merge-blast/);
   assert.match(text(run("open nothing", at())), /no such project/);
 });
 
@@ -61,14 +62,14 @@ test("contact copies, sudo hire aryan runs contact, run --21k prints card", () =
   assert.match(text(run("run --21k", at())), /Tata Mumbai Marathon/);
 });
 
-test("theme, clear, history", () => {
-  assert.deepEqual(run("theme dark", at()).effects, [{ type: "theme", value: "dark" }]);
+test("theme is gone, clear, history", () => {
+  assert.match(text(run("theme dark", at())), /command not found: theme/);
   assert.deepEqual(run("clear", at()).effects, [{ type: "clear" }]);
   assert.match(text(run("history", { cwd: [], history: ["ls", "cd projects"] })), /1 {2}ls\n\s+2 {2}cd projects/);
 });
 
 test("every command result carries 2-4 suggestions", () => {
-  for (const c of ["ls", "cd projects", "tree", "open hodl", "cat stack.md", "whoami", "contact", "help", "history"]) {
+  for (const c of ["ls", "cd projects", "tree", "open wordsprout", "cat stack.md", "whoami", "contact", "help", "history"]) {
     const n = run(c, at()).suggestions.length;
     assert.ok(n >= 2 && n <= 4, `${c} -> ${n}`);
   }
@@ -98,12 +99,10 @@ test("editDistance and URL param", () => {
 });
 
 test("URL sync: state -> query string keeps slashes readable", () => {
-  assert.equal(urlQuery([], null), "");
-  assert.equal(urlQuery(["projects", "games"], null), "?cd=projects/games");
-  assert.equal(urlQuery(["projects", "games"], "merge-blast"), "?cd=projects/games&open=merge-blast");
-  assert.equal(urlQuery([], "hodl"), "?open=hodl");
+  assert.equal(urlQuery([]), "");
+  assert.equal(urlQuery(["projects", "games"]), "?cd=projects/games");
   // round trip: the query restores the same folder
-  assert.deepEqual(cwdFromParam(new URLSearchParams(urlQuery(["projects", "other"], null)).get("cd")), ["projects", "other"]);
+  assert.deepEqual(cwdFromParam(new URLSearchParams(urlQuery(["projects", "other"])).get("cd")), ["projects", "other"]);
 });
 
 test("contact no longer claims a copy before it happens", () => {
@@ -130,11 +129,11 @@ test("cd shows the folder as a tree", () => {
 });
 
 test("cat and open suggest the neighbours, then a way back", () => {
-  assert.deepEqual(run("cat naturalminds.md", at(["experience"])).suggestions, ["cat logisticsnow.md", "cd .."]);
-  assert.deepEqual(run("cat naturalminds.md", at()).suggestions, ["cat ~/experience/logisticsnow.md", "cd ~/experience"]);
+  assert.deepEqual(run("cat naturalminds.md", at(["experience"])).suggestions, ["cat logisticsnow.md", "cat ermin.md", "cd .."]);
+  assert.deepEqual(run("cat naturalminds.md", at()).suggestions, ["cat ~/experience/logisticsnow.md", "cat ~/experience/ermin.md", "cd ~/experience"]);
   assert.deepEqual(run("cat changelog.md", at()).suggestions, ["cat stack.md", "cat contact.txt", "cd projects"]);
-  assert.deepEqual(run("open merge-blast", at(["projects", "games"])).suggestions, ["open hodl", "cat merge-blast", "cd .."]);
-  assert.deepEqual(run("open hodl", at()).suggestions, ["open merge-blast", "cat hodl", "cd ~/projects/games"]);
+  assert.deepEqual(run("open merge-blast", at(["projects", "games"])).suggestions, ["open wordsprout", "cat merge-blast", "cd .."]);
+  assert.deepEqual(run("open wordsprout", at()).suggestions, ["open merge-blast", "cat wordsprout", "cd ~/projects/games"]);
 });
 
 test("shell basics: pwd, echo, date, cd -, exit, aliases", () => {
@@ -147,4 +146,13 @@ test("shell basics: pwd, echo, date, cd -, exit, aliases", () => {
   assert.equal(text(run("ll", at())), text(run("ls", at())));
   assert.deepEqual(run("cls", at()).effects, [{ type: "clear" }]);
   assert.doesNotMatch(text(run("pwd", at())), /did you mean/);
+});
+
+test("prompt and first screen", async () => {
+  const { promptFor, welcomeLines } = await import("./engine.ts");
+  assert.equal(promptFor([]), "aryan");
+  assert.equal(promptFor(["projects", "games"]), "aryan/projects/games");
+  const rows = welcomeLines();
+  assert.deepEqual(rows.filter((l) => l.hl).map((l) => l.segs[1].text), ["projects/"]);
+  assert.match(text({ lines: rows } as Result), /contact\.txt\s+aryansrivastava\.work@gmail\.com/);
 });

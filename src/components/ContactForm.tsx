@@ -23,19 +23,19 @@ export function ContactForm({ email }: { email: string }) {
 
   if (state.status === "success")
     return (
-      <div role="status" className="border-t border-rule pt-6">
-        <h3 ref={doneRef} tabIndex={-1} className="font-display text-[28px] font-semibold tracking-[-0.02em]">
+      <div role="status">
+        <h3 ref={doneRef} tabIndex={-1} className="font-display text-[28px] font-extrabold tracking-[-0.03em]">
           {f.successTitle}
         </h3>
         <p className="mt-2 text-[16px] leading-[1.5] text-muted">{f.successBody}</p>
       </div>
     );
 
-  const field = (name: Field, label: string, input: (p: Record<string, unknown>) => React.ReactNode) => {
+  const field = (name: Field, label: string, input: (p: Record<string, unknown>) => React.ReactNode, placeholder?: string) => {
     const err = state.errors[name];
     return (
       <div>
-        <label htmlFor={`cf-${name}`} className="label block text-muted">
+        <label htmlFor={`cf-${name}`} className="label block font-semibold">
           {label}
         </label>
         {input({
@@ -45,11 +45,12 @@ export function ContactForm({ email }: { email: string }) {
           defaultValue: state.values[name],
           "aria-invalid": err ? true : undefined,
           "aria-describedby": err ? `cf-${name}-err` : undefined,
+          placeholder,
           className:
-            "mt-2 block w-full border border-rule bg-surface px-4 py-3 text-[16px] leading-[1.5] text-ink placeholder:text-muted aria-invalid:border-warn",
+            "mt-2 block w-full border-2 border-ink bg-paper px-3 py-2.5 text-[16px] leading-[1.5] text-ink placeholder:text-muted aria-invalid:border-coral",
         })}
         {err && (
-          <p id={`cf-${name}-err`} className="mt-2 text-[14px] text-warn">
+          <p id={`cf-${name}-err`} className="mt-2 text-[15px] font-semibold">
             Error: {err}
           </p>
         )}
@@ -58,21 +59,25 @@ export function ContactForm({ email }: { email: string }) {
   };
 
   return (
-    <form action={action} className="flex flex-col gap-6" aria-describedby="cf-status">
-      {field("name", f.name, (p) => <input {...p} type="text" required maxLength={LIMITS.name} autoComplete="name" />)}
-      {field("email", f.email, (p) => (
-        <input {...p} type="email" required maxLength={LIMITS.email} autoComplete="email" spellCheck={false} />
-      ))}
+    <form action={action} className="flex flex-col gap-5" aria-describedby="cf-status">
+      <div className="grid gap-5 sm:grid-cols-2">
+        {field("name", f.name, (p) => <input {...p} type="text" required maxLength={LIMITS.name} autoComplete="name" />, f.namePlaceholder)}
+        {field(
+          "email",
+          f.email,
+          (p) => <input {...p} type="email" required maxLength={LIMITS.email} autoComplete="email" spellCheck={false} />,
+          f.emailPlaceholder,
+        )}
+      </div>
       {field("message", f.message, (p) => (
         <textarea
           {...p}
           required
-          rows={6}
+          rows={4}
           minLength={LIMITS.minMessage}
           maxLength={LIMITS.message}
-          placeholder={f.messagePlaceholder}
         />
-      ))}
+      ), f.messagePlaceholder)}
 
       {/* spam traps: hidden from people and assistive tech */}
       <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
@@ -83,15 +88,11 @@ export function ContactForm({ email }: { email: string }) {
       </div>
       <input ref={startRef} type="hidden" name="t" />
 
-      <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <button
-          type="submit"
-          disabled={pending}
-          className="font-mono text-[13px] tracking-[0.02em] text-accent uppercase underline decoration-1 underline-offset-4 disabled:text-muted disabled:no-underline"
-        >
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <button type="submit" disabled={pending} className="btn paint-green disabled:opacity-60">
           {pending ? f.sending : f.send}
         </button>
-        <p className="text-[14px] text-muted">{f.privacy}</p>
+        <p className="text-[15px] text-muted">{f.privacy}</p>
       </div>
 
       <p id="cf-status" role="status" aria-live="polite" className="text-[15px] leading-[1.5]">
@@ -99,7 +100,7 @@ export function ContactForm({ email }: { email: string }) {
         {state.status === "error" && state.message === f.failed && (
           <>
             {" "}
-            <a href={`mailto:${email}`} className="text-accent underline underline-offset-4">
+            <a href={`mailto:${email}`} className="font-semibold underline decoration-green-deep decoration-2 underline-offset-4">
               {email}
             </a>
           </>

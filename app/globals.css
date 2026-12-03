@@ -1,53 +1,50 @@
 @import "tailwindcss";
 
+/* Light only. Palette from REDESIGN_PROMPT §1; nothing else. */
 :root {
   --paper: #f1f2ee;
-  --surface: #ffffff;
   --ink: #0b0f0c;
-  --muted: #5f665f;
-  --rule: #d6dbd3;
-  --accent: #1e7a46;
-  --warn: #8a5f00; /* spec #B07A00 is 3.3:1 on paper; nudged for AA */
-  --grid-line: #e2e6df;
-  --grid-dot: #bac4bb;
+  --muted: #5f665f; /* secondary text on paper/white/mint only (never on green or coral) */
+  --white: #ffffff;
+  --green: #3ddc84;
+  --green-deep: #1e7a46;
+  --yellow: #ffd23f;
+  --postit: #ffe066;
+  --mint: #c8f5d8;
+  --coral: #ff8a5b;
+  --dot: #bac4bb;
 
+  /* terminal (always dark) */
   --term-bg: #0b0f0c;
-  --term-border: transparent;
   --term-pane: #111915;
   --term-hl: #18261e;
   --term-text: #e4ebe6;
-  --term-muted: #73887c; /* spec #6E8377 is 4.4:1 on pane; nudged for AA */
+  --term-muted: #7a9184; /* AA on the highlighted row too */
   --term-ghost: #3e4f45;
   --term-prompt: #3ddc84;
   --term-amber: #f5b400;
+
+  --tilt-k: 0.5; /* mobile: tilts halved */
   color-scheme: light;
 }
-
-[data-theme="dark"] {
-  --paper: #0b0f0c;
-  --surface: #111915;
-  --ink: #e6ece7;
-  --muted: #8b998f;
-  --rule: #22302a;
-  --accent: #3ddc84;
-  --warn: #f5b400;
-  --grid-line: #162019;
-  --grid-dot: #2c3b32;
-  --term-bg: #060907;
-  --term-border: var(--rule);
-  color-scheme: dark;
+@media (min-width: 768px) {
+  :root {
+    --tilt-k: 1;
+  }
 }
 
 @theme inline {
   --color-paper: var(--paper);
-  --color-surface: var(--surface);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
-  --color-rule: var(--rule);
-  --color-accent: var(--accent);
-  --color-warn: var(--warn);
+  --color-white: var(--white);
+  --color-green: var(--green);
+  --color-green-deep: var(--green-deep);
+  --color-yellow: var(--yellow);
+  --color-postit: var(--postit);
+  --color-mint: var(--mint);
+  --color-coral: var(--coral);
   --color-term-bg: var(--term-bg);
-  --color-term-border: var(--term-border);
   --color-term-pane: var(--term-pane);
   --color-term-hl: var(--term-hl);
   --color-term-text: var(--term-text);
@@ -70,21 +67,32 @@ html {
   color: var(--ink);
   scroll-behavior: smooth;
 }
-
+html,
+body {
+  overflow-x: clip; /* tilted layers and tickers poke past the edge */
+}
 body {
   font-family: var(--font-instrument), system-ui, sans-serif;
-  transition:
-    background-color 200ms ease,
-    color 200ms ease;
+}
+/* Grid items never grow past their track (terminal lines and nowrap rows would push the page wide). */
+.grid > * {
+  min-width: 0;
 }
 
-/* Square 2px accent focus ring, offset 2px (CLAUDE.md §9). */
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--green-deep);
   outline-offset: 2px;
   border-radius: 0;
 }
 
+@property --slap {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* Component classes live in a layer so Tailwind utilities (absolute, px-3…) can override them. */
+@layer components {
 /* Content column: 72 / 48 / 20px margins, 1296px max content. */
 .wrap {
   margin-inline: auto;
@@ -107,45 +115,192 @@ body {
   font-family: var(--font-martian), monospace;
   font-size: 11px;
   line-height: 16px;
+  font-weight: 500;
   letter-spacing: 0.02em;
   text-transform: uppercase;
 }
 
-.link {
-  display: inline-block;
-  padding-block: 4px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-thickness: 1px;
-}
-.link:hover {
-  color: var(--accent);
+/* Paint: one class per allowed background. */
+.paint-white { background: var(--white); }
+.paint-green { background: var(--green); }
+.paint-yellow { background: var(--yellow); }
+.paint-coral { background: var(--coral); }
+.paint-mint { background: var(--mint); }
+.postit.paint-yellow { background: var(--postit); }
+
+/* ---------- tilt: resting angle from --tilt, halved on mobile ---------- */
+
+.tilt {
+  rotate: calc(var(--tilt, 0deg) * var(--tilt-k));
 }
 
-/* Dashed 24px grid lines; dots + glow live on the canvas. */
-.grid-lines {
-  background-color: var(--grid-line);
-  --tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M0 .5H24M.5 0V24' stroke='%23000' stroke-dasharray='2 3'/%3E%3C/svg%3E");
-  mask-image: var(--tile);
-  mask-size: 24px 24px;
-  -webkit-mask-image: var(--tile);
-  -webkit-mask-size: 24px 24px;
+/* ---------- post-it: no border, hard shadow, tape on top ---------- */
+.postit {
+  position: relative;
+  box-shadow: 3px 3px 0 var(--ink);
+  rotate: calc(var(--tilt, 0deg) * var(--tilt-k) + var(--slap) + var(--sway, 0deg));
+}
+.postit::before {
+  content: "";
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  width: 96px;
+  height: 26px;
+  translate: -50% 0;
+  rotate: -1.5deg;
+  background: rgb(255 255 255 / 0.6);
+  pointer-events: none;
+}
+.postit.no-tape::before {
+  content: none;
+}
+
+/* ---------- sticker: small mono label ---------- */
+.sticker {
+  display: inline-block;
+  border: 2px solid var(--ink);
+  padding: 4px 10px;
+  font-family: var(--font-martian), monospace;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  rotate: calc(var(--tilt, -2deg) * var(--tilt-k) + var(--slap));
+}
+
+/* ---------- card + button: 2px outline, hard shadow, lift on hover ---------- */
+.card {
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.btn {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  border: 2px solid var(--ink);
+  padding-inline: 16px;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-family: var(--font-martian), monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    translate 150ms ease,
+    box-shadow 150ms ease;
+}
+.btn:hover,
+.lift:hover {
+  translate: -2px -2px;
+  box-shadow: 5px 5px 0 var(--ink);
+}
+.lift {
+  transition:
+    translate 150ms ease,
+    box-shadow 150ms ease,
+    rotate 200ms ease;
+}
+/* project cards: straighten and rise */
+.straighten:hover {
+  rotate: 0deg;
+  translate: 0 -4px;
+}
+
+/* ---------- motion ---------- */
+
+/* Crossed tickers */
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: ticker 60s linear infinite;
+}
+.ticker-track.reverse {
+  animation-direction: reverse;
+}
+@keyframes ticker {
+  to {
+    translate: -50% 0;
+  }
+}
+
+/* Hatched screenshot placeholder (an SVG tile, not a gradient). */
+.hatch {
+  background-color: var(--white);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M-3 3l6-6M0 12L12 0M9 15l6-6' stroke='%23d9ded6' stroke-width='1'/%3E%3C/svg%3E");
+}
+
+/* Layers behind the terminal and the project window frame. */
+.layer-g {
+  translate: 6px 6px;
+  rotate: -1.4deg;
+}
+.layer-y {
+  translate: 12px 11px;
+  rotate: 2.6deg;
+}
+@media (min-width: 768px) {
+  .layer-g {
+    translate: 10px 10px;
+  }
+  .layer-y {
+    translate: 20px 18px;
+  }
+}
+
 }
 
 .cursor-block {
   animation: blink 1s step-end infinite;
 }
-@keyframes blink {
-  50% {
-    opacity: 0;
+
+/* Scrollbars: square and hard-edged like everything else. Page: ink on paper. Terminal: ghost on pane, accent on hover. */
+::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+::-webkit-scrollbar-track {
+  background: var(--paper);
+  border-left: 2px solid var(--ink);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--ink);
+  border: 3px solid var(--paper);
+  border-left-width: 5px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--green-deep);
+}
+.scroll-term::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-term::-webkit-scrollbar-track {
+  background: transparent;
+  border: 0;
+}
+.scroll-term::-webkit-scrollbar-thumb {
+  background: var(--term-ghost);
+  border: 0;
+}
+.scroll-term::-webkit-scrollbar-thumb:hover {
+  background: var(--term-prompt);
+}
+/* Firefox has no shape control, only colours */
+@supports not selector(::-webkit-scrollbar) {
+  html {
+    scrollbar-color: var(--ink) var(--paper);
+  }
+  .scroll-term {
+    scrollbar-width: thin;
+    scrollbar-color: var(--term-ghost) transparent;
   }
 }
-
-.fade-in {
-  animation: fade 200ms ease;
-}
-@keyframes fade {
-  from {
+@keyframes blink {
+  50% {
     opacity: 0;
   }
 }
@@ -154,13 +309,12 @@ body {
   html {
     scroll-behavior: auto;
   }
-  body {
-    transition: none;
-  }
   .cursor-block,
-  .fade-in {
+  .ticker-track {
     animation: none;
   }
+  .btn,
+  .lift,
   .motion-ok {
     transition: none !important;
   }
