@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { site, projects, changelog, copy } from "@/src/content";
 import { figTitle } from "@/src/lib/figTitle";
-import { shownList } from "@/src/lib/text";
 import { Arrow } from "./Arrow";
 import { CopyPath } from "./CopyPath";
 import { EmailLink } from "./ClientLinks";
@@ -49,9 +48,14 @@ export function Featured({ n }: { n: number }) {
               {"note" in f && f.note && (
                 <p className="feature-note">{f.note}</p>
               )}
-              <ul className="ticks">
-                {shownList(p.caseStudy.built).map((b) => (
-                  <li key={b}>{b}</li>
+              <ul className="ticks points">
+                {f.points.map((pt) => (
+                  <li key={pt.label}>
+                    <details className="fold">
+                      <summary>{pt.label}</summary>
+                      <p>{pt.detail}</p>
+                    </details>
+                  </li>
                 ))}
               </ul>
               <Link className="btn" href={`/work/${p.slug}`}>
@@ -86,8 +90,9 @@ export function Changelog({ n }: { n: number }) {
       <div className="wrap">
         <SecHead id="changelog" path="~/changelog.md" title={s.title} note={s.note} />
         <ol className="log">
-          {changelog.map((c) => {
+          {changelog.map((c, i) => {
             const [org, role] = c.title.split(" — ");
+            const lines = c.lines.map((l) => <li key={l}>{l.replace(/^\+\s+/, "")}</li>);
             return (
               <li key={c.version} className={`log-row log-${c.type === "Degree" || c.type === "Masters" ? "study" : "work"}`}>
                 <div className="log-meta">
@@ -99,11 +104,15 @@ export function Changelog({ n }: { n: number }) {
                   <h3 className="log-org">{org}</h3>
                   {role && <p className="log-title">{role}</p>}
                 </div>
-                <ul className="ticks ticks-body">
-                  {c.lines.map((l) => (
-                    <li key={l}>{l.replace(/^\+\s+/, "")}</li>
-                  ))}
-                </ul>
+                {/* wide screens: the full list, always open. Phones: folded to a count (current role starts open).
+                    Only one is displayed; the other is display:none, so screen readers hear the list once. */}
+                <ul className="ticks ticks-body log-body log-full">{lines}</ul>
+                <details className="fold log-fold log-body" open={i === 0}>
+                  <summary>
+                    {c.lines.length} {copy.highlights[c.lines.length === 1 ? 0 : 1]}
+                  </summary>
+                  <ul className="ticks ticks-body">{lines}</ul>
+                </details>
               </li>
             );
           })}

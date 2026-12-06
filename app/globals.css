@@ -1002,6 +1002,61 @@ a:hover .arr-w svg {
   font-size: var(--fs-callout);
   color: var(--ink-2);
 }
+/* Fold: a line you tap to open what's under it; + turns into - when open (featured points, changelog). */
+.fold > summary {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold > summary::before {
+  content: "+";
+  font-family: var(--mono);
+  color: var(--hl);
+}
+.fold[open] > summary::before {
+  content: "-"; /* ASCII: Martian Mono has no minus sign */
+}
+.fold > summary:hover {
+  color: var(--hl);
+}
+.points li {
+  display: block;
+  padding: 0;
+}
+.points li::before {
+  content: none;
+}
+.points summary {
+  padding: 0.75rem 0;
+}
+.points details p {
+  padding: 0 0 0.9rem 1.25rem;
+}
+.log-fold > summary {
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  color: var(--ink-2);
+}
+.log-fold > .ticks-body {
+  margin-top: 0.4rem;
+}
+/* Changelog folds on phones only; wide screens show the full list. */
+.log-fold {
+  display: none;
+}
+@media (max-width: 760px) {
+  .log-full {
+    display: none;
+  }
+  .log-fold {
+    display: block;
+  }
+}
 .feature-note {
   display: inline-flex;
   gap: 0.5rem;
@@ -2070,7 +2125,7 @@ a:hover .arr-w svg {
   .log-row {
     grid-template-columns: 9rem minmax(0, 1fr);
   }
-  .log-row .ticks-body {
+  .log-row > .log-body {
     grid-column: 2;
   }
   .foot-top {
@@ -2141,7 +2196,7 @@ a:hover .arr-w svg {
     padding-inline: 0.75rem;
     margin-left: -0.75rem;
   }
-  .log-row .ticks-body {
+  .log-row > .log-body {
     grid-column: auto;
   }
   .sec-head,

@@ -38,7 +38,7 @@ export const site = {
     linkedin: "https://www.linkedin.com/in/aryan-srivastava-/",
     resume: "/resume.pdf", // drop the PDF into /public/resume.pdf
   },
-  domain: "", // optional: set when you buy a domain (used in metadata and the OG image)
+  domain: "aryansrivastava.dev", // used in metadata, sitemap and the OG image
   prompt: "aryan", // terminal prompt: `aryan %`, `aryan/projects %`
 };
 
@@ -409,7 +409,7 @@ export const changelog = [
     when: "2024 — 2026",
     type: "Masters",
     stamp: "mint" as Paint,
-    title: "MCA, MPSTME — NMIMS University",
+    title: "Master of Computer Applications, MPSTME — NMIMS University",
     lines: ["+ CGPA 8.70", "+ AWS Academy: Cloud Architecting"],
   },
   {
@@ -417,7 +417,7 @@ export const changelog = [
     when: "2021 — 2024",
     type: "Degree",
     stamp: "mint" as Paint,
-    title: "BSc Computer Science, Mithibai College",
+    title: "BSc Computer Science, Mithibai College — University of Mumbai",
     lines: ["+ Smart India Hackathon finalist, 2023", "+ Vice Chairperson, TechSpark, 2024"],
   },
 ];
@@ -468,16 +468,46 @@ export const copy = {
     {
       slug: "sitback",
       title: "sitback — negotiation.run",
+      // Home card: 2–3 tappable headlines; each opens to its detail. The full list stays on the project page.
+      points: [
+        {
+          label: "Negotiates with every transporter at once",
+          detail: "Each quote starts its own Gemini negotiation, up to five rounds, ending in accept, counter or drop, and is checked against a market benchmark rate for the route and the budget.",
+        },
+        {
+          label: "Ranks the offers and explains the pick",
+          detail: "A weighted score (price 35%, rating 40%, fleet size and experience 25%) caps poorly rated transporters however cheap. Gemini explains the pick; the client accepts, rejects or pushes one more round, live over WebSockets.",
+        },
+        {
+          label: "From LangGraph prototype to async engine",
+          detail: "Prototyped in LangGraph, then refactored to an event-driven async engine on FastAPI, with AI and manual modes and a simulator of stubborn, aggressive and strategic transporters for testing.",
+        },
+      ],
     },
     {
       slug: "sprintops",
       title: "sprintops — mcp.run",
       note: "In progress: an MCP server, so AI assistants can read and update features and sprints directly.",
+      points: [
+        {
+          label: "A task board that updates live",
+          detail: "Spreadsheet-style, synced across every open tab, with inline edits, copy and paste across cells and undo. Each task opens a panel with rich text, pasted screenshots, comments, an activity log and live presence.",
+        },
+        {
+          label: "Roles and sprints that carry work forward",
+          detail: "Admin, QA and Developer roles, enforced in the UI and in the database's security rules. Closing a sprint carries unfinished tasks forward with their ID, comments, attachments and history.",
+        },
+        {
+          label: "Reports, and tested end to end",
+          detail: "A live dashboard and closed-release reports with charts and PDF export. Unit, security-rule and Playwright end-to-end tests, including real-time sync between two browsers.",
+        },
+      ],
       alt: "Illustrative diagram: an AI assistant asks in plain words, SprintOps's MCP server turns each request into a tool call (list_features, update_feature, create_sprint), and the sprint board updates.",
     },
   ],
   figTitles: { "secure-doc-converter": "secure-doc-converter — boundary.run" } as Record<string, string>,
   read: "Read the case",
+  highlights: ["highlight", "highlights"], // changelog fold: "1 highlight", "4 highlights"
   heroButtons: { resume: "Resume", email: "Email me", github: "GitHub", linkedin: "LinkedIn" },
   termHint: [
     ["Enter", "run"],
