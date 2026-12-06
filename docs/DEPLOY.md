@@ -23,41 +23,24 @@ visitor → yourdomain.com (DNS) → your server's IP → Caddy (HTTPS, port 443
 ## Part 0 — Before you start
 
 You need:
-- A debit/credit card that works for international payments (most providers bill in USD).
+- A debit/credit card that works for international payments (AWS bills in USD; on Indian cards, turn on international/online transactions in your bank app first).
 - The GitHub repo pushed (`https://github.com/AwwwRyan/PortfolioWebsite`, public, so the server can clone it without logging in).
 - Your local `.env.local` values (`RESEND_API_KEY`, `CONTACT_TO`). You will copy them to the server by hand. Never commit them.
 - Windows Terminal or PowerShell. Windows 11 already has `ssh` built in.
 
 ---
 
-## Part 1 — Choose and buy a VPS
+## Part 1 — Create the server on AWS Lightsail
 
-### What to look for
+Lightsail is AWS's simple VPS: a flat monthly price, one dashboard. (Not EC2, and not the Amplify "deploy an app" card on the console home.)
+Avoid "shared hosting" or "WordPress hosting" plans anywhere: they cannot run Node.js.
 
-| | Pick |
-|---|---|
-| OS | **Ubuntu 24.04 LTS** (this guide assumes it) |
-| Size | 1 vCPU, **1–2 GB RAM**, 20+ GB SSD. 2 GB makes builds smoother. |
-| Region | **Mumbai or Bangalore**: closest to you and your Indian visitors. Fine for global visitors too. |
-| Billing | Monthly, cancel anytime. Avoid long prepaid plans for your first server. |
+### The AWS free plan (read once)
 
-### Good options (check current prices on their sites, they change)
+A new AWS account on the free plan gets **US$100 of credit for 6 months**. It covers this server easily, but:
 
-| Provider | Why | Region near you |
-|---|---|---|
-| **DigitalOcean** (Droplet) | Simplest dashboard, great docs, predictable price | Bangalore (BLR1) |
-| **AWS Lightsail** | Flat monthly price, AWS reliability | Mumbai (ap-south-1) |
-| **Hetzner Cloud** | Cheapest for the specs | No India region (Singapore is closest) |
-
-**Recommendation:** DigitalOcean, Bangalore, the cheapest plan with 1 GB RAM (upgrade to 2 GB later with one click if builds are slow).
-Avoid "shared hosting" or "WordPress hosting" plans: they cannot run Node.js.
-
-### While creating the server
-
-1. Choose **Ubuntu 24.04 LTS**.
-2. Choose **SSH key** authentication, not a password. Make the key first (below), then paste the **public** key in.
-3. Give it a name like `portfolio`.
-4. Write down the **public IPv4 address** it shows, e.g. `203.0.113.10`. This guide calls it `SERVER_IP`.
+- **When the free period ends, AWS shuts the server off** unless you click **Upgrade plan** (console home → Cost and usage). Set a reminder a few weeks before the date shown there.
+- The free plan can only create resources in **one region** (the one the account started in, e.g. Sydney). Fine for a portfolio: from India it adds roughly 0.15 s per request. To move later: upgrade, snapshot the instance, copy the snapshot to Mumbai.
 
 ### Make an SSH key on your Windows PC (once)
 
@@ -69,39 +52,80 @@ ssh-keygen -t ed25519 -C "laptop"
 Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub
 ```
 
-Copy the single line it prints (starts with `ssh-ed25519`) into the provider's "SSH key" box.
+The passphrase locks the private key; every server that uses this key asks for the same one.
+The public key is the single line starting `ssh-ed25519` (file `C:\Users\<you>\.ssh\id_ed25519.pub`). Never upload the file without `.pub`.
+
+### Create the instance
+
+Lightsail (search "Lightsail" in the console) → **Instances** → **Create instance**:
+
+| Field | Choose |
+|---|---|
+| Location | Your region, Zone A |
+| Platform | **Linux operating system** (not "Linux apps") |
+| Blueprint | **Ubuntu 24.04 LTS** (not the Node.js blueprint: it comes with its own setup) |
+| Network type | **Dual-stack** (IPv6-only plans are cheaper but break things) |
+| Size | **$7, 1 GB RAM**. Not 512 MB: too small for `next build`. Lightsail can move to a bigger plan later, never a smaller one. |
+| Advanced settings → SSH key | **Upload key** → choose `id_ed25519.pub`, then check the dropdown shows it, not "Default SSH key" |
+| Name | `portfolio` |
+| Automatic snapshots | Off (billed separately) |
+
+### Networking tab (on the instance)
+
+1. **Attach static IP**: create one and attach it. Without it the IP changes whenever the instance stops. It is free while attached.
+   That address is `SERVER_IP` in the rest of this guide.
+2. **Firewall rules** → **Add rule** → Application **HTTPS**; under source, **Add** a second row so it allows both **Anywhere IPv4** and **Anywhere IPv6**.
+   You should end with HTTP 80, HTTPS 443 and SSH 22, each "Any IPv4 or IPv6 address".
 
 ---
 
 ## Part 2 — First login and basic safety
 
+Lightsail's login user is `ubuntu` (root login is already off):
+
 ```powershell
-ssh root@SERVER_IP
+ssh ubuntu@SERVER_IP
 ```
 
-Type `yes` the first time. You are now on the server. Everything in grey boxes from here runs **on the server** unless it says otherwise.
+Type `yes` the first time (your PC remembers the server's fingerprint), then your key's passphrase. You are now on the server.
+Everything in grey boxes from here runs **on the server** unless it says otherwise.
+
+**Paste one command at a time** when a command asks for input: a password prompt throws away any lines pasted after it.
 
 ### Update everything
 
 ```bash
-apt update && apt upgrade -y
+sudo apt update && sudo apt upgrade -y    # if a pink "restart services" screen appears, press Enter
 ```
 
-### Make your own user (don't run the site as root)
+### Make your own user
+
+`ubuntu` can run `sudo` without a password; your own user asks for one, which is a little safer.
 
 ```bash
-adduser aryan                       # pick a password; the other questions can be left blank
-usermod -aG sudo aryan              # let it run admin commands with sudo
-rsync --archive --chown=aryan:aryan ~/.ssh /home/aryan   # copy your SSH key to the new user
+sudo adduser aryan                   # pick a password; press Enter through name/phone (anything typed there is readable by every user on the server)
 ```
 
-Open a **new** PowerShell window and check you can log in as the new user before going further:
+```bash
+sudo usermod -aG sudo aryan          # let it run admin commands with sudo
+sudo rsync --archive --chown=aryan:aryan ~/.ssh /home/aryan   # copy your SSH key to the new user
+groups aryan                         # should list sudo
+```
+
+Open a **new** PowerShell window and check you can log in as the new user before going further.
+From here on, always log in as `aryan`:
 
 ```powershell
 ssh aryan@SERVER_IP
 ```
 
+```bash
+sudo whoami                          # asks for aryan's password, prints root
+```
+
 ### Firewall: only allow SSH and web traffic
+
+Lightsail's firewall already does this; `ufw` is a second layer on the server itself. Allow SSH **before** enabling, or you lock yourself out.
 
 ```bash
 sudo ufw allow OpenSSH
@@ -111,27 +135,23 @@ sudo ufw enable                     # type y
 sudo ufw status
 ```
 
-### Turn off root and password logins
+### Turn off password logins
 
 ```bash
-sudo nano /etc/ssh/sshd_config.d/99-hardening.conf
+echo -e "PermitRootLogin no\nPasswordAuthentication no" | sudo tee /etc/ssh/sshd_config.d/99-hardening.conf
+sudo systemctl restart ssh
 ```
 
-Paste:
-
-```
-PermitRootLogin no
-PasswordAuthentication no
-```
-
-Save (`Ctrl+O`, `Enter`, `Ctrl+X`), then `sudo systemctl restart ssh`.
 Keep your current session open and test `ssh aryan@SERVER_IP` in another window first. If that works, you are safe.
 
 ### Automatic security updates
 
+Ubuntu on Lightsail usually has them on already; this confirms it.
+
 ```bash
 sudo apt install -y unattended-upgrades
-sudo dpkg-reconfigure -plow unattended-upgrades   # choose Yes
+sudo dpkg-reconfigure -plow unattended-upgrades   # choose Yes if the blue screen appears
+cat /etc/apt/apt.conf.d/20auto-upgrades           # both lines should end in "1";
 ```
 
 ### Swap (only on 1 GB servers)
@@ -142,7 +162,18 @@ sudo dpkg-reconfigure -plow unattended-upgrades   # choose Yes
 sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
 sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+free -h                             # Swap: 2.0Gi
 ```
+
+### Reboot
+
+If the login message said "System restart required":
+
+```bash
+sudo reboot                          # disconnects you; log back in after ~30 s
+```
+
+Ignore "New release … available": stay on 24.04 LTS.
 
 ---
 
@@ -379,7 +410,7 @@ The site is down for a few seconds during the restart. That's fine for a portfol
 
 - [ ] `https://yourdomain.com` loads with a padlock; `http://` and `www.` redirect to it
 - [ ] A project page loads; `/work/does-not-exist` shows the 404 terminal
-- [ ] `/?cd=projects/games&open=merge-blast` opens the preview
+- [ ] `/?cd=projects/games` opens the terminal in that folder; `/?open=merge-blast` redirects to `/work/merge-blast`
 - [ ] Contact form message arrives in the inbox, reply goes to the visitor
 - [ ] `https://yourdomain.com/sitemap.xml` and `/robots.txt` show your domain
 - [ ] Registrar: auto-renew on, two-factor on, WHOIS privacy on
@@ -397,4 +428,6 @@ The site is down for a few seconds during the restart. That's fine for a portfol
 | No padlock / certificate error | DNS not pointing at the server yet (`nslookup`), or ports 80/443 closed (`sudo ufw status`). Caddy logs: `journalctl -u caddy -n 50` |
 | Contact form says "couldn't send" | `journalctl -u portfolio | grep contact` shows the Resend error. Usually a typo in `.env.production.local`; restart after editing it |
 | Build killed / "JavaScript heap out of memory" | Add swap (Part 2) or resize the VPS to 2 GB |
-| Locked out of SSH | Use the provider's web "Console" button to log in and fix `sshd_config` |
+| Locked out of SSH | Lightsail → instance → **Connect using SSH** (browser login as `ubuntu`), then fix `ufw` or `sshd_config` |
+| Can't reach the site at all | Lightsail Networking tab: static IP attached, HTTP/HTTPS rules for IPv4 and IPv6 |
+| Server shut off by AWS | Free plan ended: **Upgrade plan** in the AWS console, then start the instance |
