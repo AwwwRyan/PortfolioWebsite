@@ -17,7 +17,7 @@ test("resolve: case-insensitive, trailing slash, ~ and ..", () => {
 
 test("ls lists the root with perms and descriptions", () => {
   const r = run("ls", at());
-  assert.match(text(r), /drwxr-x\s+projects\/\s+products · games · other/);
+  assert.match(text(r), /drwxr-x\s+projects\/\s+products · freelance · games · other/);
   assert.match(text(r), /-rw-r--\s+changelog\.md/);
   assert.match(text(r), /experience\/\s+3 roles/);
   assert.deepEqual(r.suggestions, ["cd projects", "cat changelog.md", "contact"]);
@@ -155,4 +155,16 @@ test("prompt and first screen", async () => {
   const rows = welcomeLines();
   assert.deepEqual(rows.filter((l) => l.hl).map((l) => l.segs[1].text), ["projects/"]);
   assert.match(text({ lines: rows } as Result), /contact\.txt\s+aryansrivastava\.work@gmail\.com/);
+});
+
+test("a pasted site path opens what it names", () => {
+  assert.deepEqual(run("~/work/sitback", at()).effects, [{ type: "url", href: "/work/sitback" }]);
+  assert.deepEqual(run("~/work/products/sitback", at()).effects, [{ type: "url", href: "/work/sitback" }]);
+  assert.deepEqual(run("~/work/featured", at()).effects, [{ type: "url", href: "/#featured" }]);
+  assert.deepEqual(run("~/work", at()).effects, [{ type: "url", href: "/#work" }]);
+  assert.match(text(run("~/stack.md", at())), /Flutter & Dart/);
+  assert.match(text(run("~/stack/flutter", at())), /^A\s+Flutter & Dart/);
+  assert.deepEqual(run("~/projects/games/", at(["experience"])).cwd, ["projects", "games"]);
+  assert.match(text(run("~/contact.txt", at())), /email/);
+  assert.match(text(run("~/nope", at())), /no such file or directory/);
 });

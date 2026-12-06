@@ -4,8 +4,10 @@ Read this whole file before writing code. It is the source of truth for design a
 Content lives in `src/content.ts` (provided). Never hard-code copy in components.
 
 Design (v3, Dec 2026): the final designs "Final — home" and "Final — project page" (built from `REDESIGN_PROMPT.md`).
-Post-its, stickers, hard shadows, tilted cards and crossed tickers on a dotted paper background; one dark terminal.
-**Light mode only.** The earlier Figma (page "v3 — Terminal") is superseded where it differs.
+Design (v4, Dec 2026): ported from ryansite (E:
+yansite): hairlines, a numbered section rail, flat draggable windows,
+live canvas figures, the big pixel [as] footer. Two themes, Blueprint (light) and Night (dark), following the system and toggleable.
+Kept from v3: the terminal (and its size), Bricolage headings, the crossed zigzag ticker, the Doto changelog versions, the contact form.
 
 ---
 
@@ -43,93 +45,57 @@ The terminal is the hero, **not** the whole site.
   `facts` (fun-fact notes; one starting with "About me:" gets the ABOUT ME label). Optional `live`, `code`, `media` (1–3
   `{src, alt}`), `color` (home card). No status or year.
 
-## 3. Design tokens (light only)
+## 3. Design (themes, type, components)
 
-CSS variables on `:root`, mapped into Tailwind (`bg-paper`, `text-green-deep`, …) in `app/globals.css`.
+All styling lives in `app/globals.css` (ported from ryansite; components in `@layer components`).
 
-| Token | Value | Use |
-|---|---|---|
-| `--paper` | `#F1F2EE` | page background, 24px dot grid (dots `#BAC4BB`, 1.3px) |
-| `--ink` | `#0B0F0C` | text, all outlines, all hard shadows |
-| `--white` | `#FFFFFF` | cards, form, footer strip |
-| `--green` | `#3DDC84` | primary accent: highlights, current state, "Email me" |
-| `--green-deep` | `#1E7A46` | green text on paper (full stops after names, `+` bullets, links) |
-| `--yellow` | `#FFD23F` | Contact nav button, stickers, card tags |
-| `--postit` | `#FFE066` | yellow post-its |
-| `--mint` | `#C8F5D8` | mint post-its |
-| `--coral` | `#FF8A5B` | rare accent: Game tag, Merge Blast card, one terminal dot, Ermin stamp; on project pages one window dot, the 3rd fact note, the "What I'd do next" post-it, the Previous card |
-| `--muted` | `#5F665F` | secondary text, only on white/paper/mint (ink on green, yellow, coral) |
+- **Themes** on `<html data-theme>`: `blueprint` (blue ink on a drafting grid, pink accent) and `night` (dark, green accent).
+  `src/lib/theme.ts` sets it before first paint from the system setting; `ThemeToggle` (nav chip) flips it and stores a choice
+  only when it differs from the system, so the site follows the system by default.
+- **Tokens** (ryansite names): `--bg --bg-2 --panel --ink --ink-2 --line --soft --faint --hl --on-hl --wash` and terminal
+  `--term-bg --term-pane --term-row --term-ink --term-dim --term-ghost --term-hl --term-err --term-amber`. The old Tailwind
+  names (`bg-paper`, `text-muted`, `bg-term-hl`…) are mapped onto these in `@theme inline`. Text on `--hl` is `--on-hl`.
+- **Type**: headings Bricolage Grotesque (700–800); body Instrument Sans; interface/labels Martian Mono; the `[as]` mark and
+  the typed hero role Geist Pixel; changelog versions and toolkit keys Doto 900. Martian Mono lacks `↵ ↗ ├ │`: use ASCII.
+- **Components**: `Nav` (chips with W/L/C/R hotkeys + theme chip), `Rule` + `Rail` (numbered section line), `Win` (window,
+  draggable on desktop; blueprint draws its dimension line), `Ticker` (two crossed bands), `Footer` + `FootMark`
+  (big pixel `[as]`: hover lifts blocks, click knocks it down / blueprint turns it into a compass), `Arrow` (pixel arrows).
+- **Figures** (`src/components/figures`, canvas via `useCanvas`, colours read from the theme, one still frame with reduced
+  motion): `FigSitback` (negotiation rounds), `FigRelease` (assistant → **MCP server** → sprint board; MCP is the hero box),
+  `FigSecure`, and `FigTerm` (a terminal that opens any other project).
 
-Terminal (always dark): `--term-bg #0B0F0C`, `--term-pane #111915`, `--term-hl #18261E`, `--term-text #E4EBE6`,
-`--term-muted #7A9184` (AA on the highlighted row), `--term-ghost #3E4F45`, `--term-prompt #3DDC84`, `--term-amber #F5B400`.
+## 4. Motion
 
-No other colours. No gradients (except the cursor glow), no blur shadows, no glass, no emoji.
-
-### Type
-
-- Display / headings: **Bricolage Grotesque** 700–800, tracking −0.03 to −0.055em. Name `clamp(52px,5.6vw,84px)`;
-  project title `clamp(64px,8.4vw,124px)`; names end in a green-deep full stop.
-- Body: **Instrument Sans** 400–600, never below 15px.
-- Labels, buttons, meta: **Martian Mono** 11–14px uppercase.
-- **Doto** 900 only for stamps: changelog versions, A–H, progress circles. Section numbers (01–04) are outlined mono tags like the AI AGENT / PRODUCT / GAME tags (green on yellow post-its, yellow on mint).
-- Martian Mono lacks some glyphs: do **not** use `↵ ↗ ├ │`. Use `enter`, `→`, and ASCII tree (`|--`, `` `-- ``, `|   `).
-
-### Shapes (component classes in `globals.css`, inside `@layer components` so utilities can override)
-
-- Outlines 2px ink; hard shadows `3–4px 3–4px 0 ink`. Square corners everywhere except the terminal.
-- `.postit` + `paint-*`: no border, `3px 3px 0` shadow, translucent white tape (96×26) on top; tilt via `--tilt`.
-- `.sticker`: small mono label, 2px outline, −2°. `.card`: white/painted, 2px outline, 4px shadow.
-- `.btn`: mono uppercase, 44px tall, 2px outline, 3px shadow; hover lifts (−2px, −2px) with a 5px shadow.
-- Tilts: ±2° post-its and stickers (daily drivers up to ±2.6°), ±1° cards with paragraphs; halved on mobile (`--tilt-k`).
-  Per-item tilts are index-based arrays, never random.
-- Logo `[as]`: Bricolage 800 "as" between green-deep `[ ]` (600). Also the favicon (`app/icon.svg`).
-- Layout: 24px base, margins 72 / 48 / 20px, max content 1296px.
-
-## 4. Background and motion
-
-- `DotGrid`: one fixed canvas, 24px dots. While the mouse moves, dots within ~150px grow up to 2.5× and turn green, a soft
-  green glow (≤12%) and a short, faint spring trail follow. Off on touch, with reduced motion, and over `[data-no-glow]` (terminal).
-- `PostItMotion`: post-its and stickers "slap on" when they first enter the viewport (scale 1.06, +6°, −12px → rest, spring
-  ~450ms, tape 120ms later, groups in `[data-slap-group]` stagger 80ms). Items on screen at load are not animated; the rest slap on once they are 20% of the screen up from the bottom (everything left slaps on when you reach the page end).
-  Scroll sway: post-its tilt up to ±0.6° with scroll speed (`--sway`).
-- Card/button hover lifts; tickers scroll slowly. Everything off with `prefers-reduced-motion`.
+Rail fill on scroll, sections settle in on entry (view timeline), hero role types itself, tickers scroll, figures animate
+while on screen, terminal command typing. Everything off with `prefers-reduced-motion`.
 
 ## 5. Page structure
 
-Header on every page (`TopBar`): 80px, sticky, 2px bottom rule, logo left (your name slides in beside it once the page heading scrolls away; hidden < 640px); buttons Work (white), Changelog (white), Contact (yellow).
-Crossed tickers (`Ticker a b`): black band (green text, −1.4°) × yellow band (ink, +1.3°), ~110px, decorative.
+Layout (every page): `Nav`, `<main>`, `Footer` (big `[as]` left; site links, elsewhere links and a "freelance — open to
+small projects" email card right).
 
 ### Home `/`
 
-1. **Hero** (lg: 5/12 + 7/12, stacks below lg): green sticker "Engineer — Mumbai"; name; pitch on a yellow post-it;
-   three featured cards (`copy.featured`: SitBack/AI agent, Release Manager/Product, Merge Blast/Game); buttons
-   Resume (PDF) ↓ (black), Email me (green), GitHub, LinkedIn. Right: terminal with green + yellow tilted layers behind it
-   (`Layered`), hint row `Enter run · Tab complete · ↑ history · Click any name`.
-2. Ticker (`copy.tickers.hero`).
-3. **Things I've built (01)**: title on a yellow post-it + outlined number tag; columns `products/ games/ other/` at different
-   heights with sticker labels; tilted cards (colour from `project.color`), hover straightens and lifts 4px; every card links
-   to `/work/<slug>`. `/?cd=projects/<dir>#work` outlines that column (`HighlightColumn`) and opens the terminal there.
-4. **Changelog (02)** on a mint post-it: stepped, tilted white cards; Doto version on a coloured stamp (−3°), dates, type.
-5. Ticker (`copy.tickers.changelog`).
-6. **Daily drivers (03)** on a yellow post-it: eight post-its (yellow/mint), 4 per row.
-7. **`ContactSection`** (shared): mint post-it title "Got a problem worth solving?"; freelance sticker, three offer post-its,
-   1-2-3 steps; form in a white card with a green `6px` shadow; "Or email directly" yellow post-it under it.
-8. Ticker (`copy.tickers.footer`), then **Footer** on paper (no top rule or top padding; the tickers divide): `[as]` logo + pitch (no name); Site / Elsewhere as tilted white cards with sticker labels and `+` bullets, a yellow "Say hello" email card; a 2px rule, © year and Back to top.
+1. **Hero** (lg 5/12 + 7/12): name, typed role (`copy.heroRole`), intro, Email me / Resume / GitHub / LinkedIn; right: the
+   terminal at full size (`LazyTerminal` + `TerminalShell`), key hints under it.
+2. Crossed ticker (`copy.ticker`).
+3. **01 Featured**: SitBack and SprintOps, each a figure window + copy (path, title, one-liner, built list, Read the
+   case); the second is mirrored. SprintOps shows the MCP "in progress" note.
+4. **02 Work** (`WorkBrowser`): folders `products/ games/ other/` (ids `col-<dir>`, outlined by `?cd=projects/<dir>`), rows
+   link to `/work/<slug>`; on wide screens a sticky preview window opens whichever row is pointed at or focused.
+5. **03 Changelog**: timeline with Doto version stamps, dates, type, org/role and lines.
+6. **04 Toolkit**: `dailyDrivers` in a hairline grid.
+7. **05 Contact** (`ContactSection`, shared): "Tell me the problem / in plain words.", the email, the form in a window,
+   what I take on, how it works.
 
 ### Project page `/work/[slug]` (every project)
 
-Path strip (`aryan / projects / <category> / <slug>`, −1.5°; aryan → `/`, projects → `/#work`, category →
-`/?cd=projects/<category>#work`, slug highlighted) · title · one-liner post-it · `Live →` (green, if `live`) and
-`Code on GitHub →` (black, `code` or the GitHub profile). Right (≥900px with a mouse only, loaded by dynamic import):
-`FactStack`, 5 notes that peel off on click, then "Click to stick them back ↺". Window frame (`ScreenFrame`) with layers
-behind it and 1–3 screenshots. `ProgressLine`: sticky numbered circles, current one green, solid lines behind it.
-Sections on post-its (Problem yellow, What I built mint, Results yellow, What I'd do next coral). Previous (coral) /
-Next (green) cards, `ContactSection`, ticker (email × project names), footer.
+Path (`~/work/<dir>/<slug>`), title, one-liner, Live / Code; 01 figure window + `spec.txt` + `notes.txt` (facts);
+02 case (problem, built, results, next; hidden when missing or TODO); previous/next; `ContactSection`.
 
 ### 404
 
-Header, "Lost in the filesystem", the terminal pre-run with `cd <path>` → `cd: no such file or directory: <path>`,
-chips `ls`, `cd ~`, `open work`.
+"Lost in the filesystem" and the terminal pre-run with `cd <path>` → `cd: no such file or directory: <path>`.
 
 ### Loading / first visit
 
@@ -145,7 +111,7 @@ move/tap/scroll/key, or immediately for a deep link. Boot lines ≤400ms once pe
 |-- experience/          one file per role (naturalminds.md, logisticsnow.md, ermin.md)
 |-- education/           nmims.md, mithibai.md
 |-- projects/
-|   |-- products/        release-manager, pdf-listener, secure-doc-converter
+|   |-- products/        sprintops, accha-sunno, secure-doc-converter
 |   |-- games/           merge-blast, wordsprout
 |   `-- other/           sitback, apnaghar, course-intel
 |-- changelog.md
@@ -200,14 +166,14 @@ Window chrome: three squares (close coral, minimize, maximize), `aryan — zsh`,
 ## 8. Responsive
 
 - Tablet: hero stacks (terminal under the left column); project columns 2-up; daily drivers 2-up.
-- Mobile (< 768px): single column, 20px margins, tilts halved, post-it titles 40px; terminal full width with chips ≥ 44px
+- Mobile (< 768px): single column; terminal full width with chips ≥ 44px
   (chip row is the main input); screenshots stacked; progress line shows only the active label. No horizontal scroll at 360px
   (`.grid > * { min-width: 0 }`, `overflow-x: clip` on html/body).
 
 ## 9. Accessibility and SEO
 
 - Terminal: `role="log"` + `aria-live="polite"` on output, labelled input ("Terminal command"), all actions reachable by
-  keyboard and by click. Visible focus ring: 2px `--accent`, offset 2px, square.
+  keyboard and by click. Visible focus ring: 2px `--hl`, offset 2px.
 - Everything in the terminal also exists as real HTML on the page or on `/work/[slug]` — search engines and screen
   readers get the full content without using the terminal.
 - Metadata per page; Open Graph image `app/opengraph-image.tsx` (logo, name, pitch post-it, terminal; Bricolage fetched at
@@ -222,7 +188,7 @@ Window chrome: three squares (close coral, minimize, maximize), `aryan — zsh`,
 - No bento grid, no equal card grids, no centered hero with two buttons.
 - No headline with one word swapped into a serif/italic for "flair".
 - No fade-up-on-scroll on every element. Motion only as listed in §4 plus cursor blink, command typing, fact peel.
-- No dark mode, no clock in the header.
+- No clock in the header.
 - No fake typing delays beyond the command typing above. No fabricated numbers or testimonials — only what's in `content.ts`.
 
 ## 11. Build order
@@ -241,8 +207,7 @@ Window chrome: three squares (close coral, minimize, maximize), `aryan — zsh`,
 - [ ] Every command in §6 works, with chips after each output; unknown command/path messages match §6.
 - [ ] A recruiter can reach every project, the changelog and the email without typing.
 - [ ] Deep links (`/?cd=projects/games`) restore state; back/forward behave.
-- [ ] Light only; colours only from the token table.
-- [ ] Square corners except the terminal (16 → 8) and the progress circles.
+- [ ] Both themes: colours only from the theme tokens; follows the system by default.
 - [ ] Mobile: chip row usable with one thumb; no horizontal scroll at 360px.
 - [ ] Lighthouse: Accessibility 100, SEO 100, Performance ≥ 90; build, typecheck, lint and engine tests pass.
 - [ ] No `TODO` left in `src/content.ts` before launch.

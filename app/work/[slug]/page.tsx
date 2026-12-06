@@ -1,21 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { projects, copy, site, type Paint } from "@/src/content";
-import { TopBar } from "@/src/components/TopBar";
-import { ContactSection, Footer } from "@/src/components/Sections";
-import { ScreenFrame } from "@/src/components/ScreenFrame";
-import { ProgressLine } from "@/src/components/ProgressLine";
-import { Facts } from "@/src/components/Facts";
-import { Ticker } from "@/src/components/Ticker";
-import { Dot, tilt } from "@/src/components/ui";
+import { projects, copy, site } from "@/src/content";
+import { CopyPath } from "@/src/components/CopyPath";
+import { Arrow } from "@/src/components/Arrow";
+import { Figure } from "@/src/components/figures/Figure";
+import { Rule } from "@/src/components/Rule";
+import { ContactSection } from "@/src/components/Sections";
+import { Win } from "@/src/components/Win";
+import { figTitle } from "@/src/lib/figTitle";
 import { kindDir } from "@/src/terminal/engine";
 import { shown, shownList } from "@/src/lib/text";
 
 const bySlug = (slug: string) => projects.find((p) => p.slug === slug);
+const pad = (n: number) => String(n).padStart(2, "0");
 
 // Unknown slugs are resolved before the response starts, so notFound() sends a real 404 (not a streamed 200).
 export const ensureStatic = "navigation";
+// The page reads its slug before rendering (for that real 404), so it can't show a shell first. Every page is
+// prerendered, so the wait is one static fetch; a <Suspense> skeleton would only add a flash.
+export const instant = false;
 
 export function generateStaticParams() {
   return projects.map((p) => ({ slug: p.slug }));
@@ -32,144 +36,154 @@ export async function generateMetadata({ params }: PageProps<"/work/[slug]">): P
   };
 }
 
-const headPaint: Record<string, Paint> = { problem: "yellow", built: "mint", results: "yellow", next: "coral" };
-const headTilt: Record<string, number> = { problem: -1.5, built: 1.2, results: -1, next: 1.5 };
-const builtTilt = [-0.5, 0.6, -0.4, 0.5];
-const builtNudge = ["", "md:ml-4", "md:ml-1", "md:ml-6"];
-
 export default async function ProjectPage({ params }: PageProps<"/work/[slug]">) {
   const p = bySlug((await params).slug);
   if (!p) notFound();
   const cs = p.caseStudy;
   const dir = kindDir[p.kind];
-
-  const sections = [
-    { id: "problem", title: copy.caseStudy.problem, body: shown(cs.problem) },
-    { id: "built", title: copy.caseStudy.built, list: shownList(cs.built) },
-    { id: "results", title: copy.caseStudy.results, list: shownList(cs.results) },
-    { id: "next", title: copy.caseStudy.next, body: shown(cs.next) },
-  ].filter((s) => s.body || s.list?.length);
-
   const i = projects.indexOf(p);
   const prev = projects[(i - 1 + projects.length) % projects.length];
   const next = projects[(i + 1) % projects.length];
-  const crumb = "underline decoration-dotted underline-offset-4 hover:text-green";
+  const ext = { target: "_blank", rel: "noopener noreferrer" };
+
+  const story = [
+    { title: copy.caseStudy.problem, text: shown(cs.problem) },
+    { title: copy.caseStudy.built, list: shownList(cs.built) },
+    { title: copy.caseStudy.results, list: shownList(cs.results) },
+    { title: copy.caseStudy.next, text: shown(cs.next) },
+  ].filter((s) => s.text || s.list?.length);
 
   return (
     <>
-      <TopBar />
-      <main>
-        <header className="wrap grid gap-12 pt-10 md:pt-14 min-[900px]:grid-cols-12">
-          <div className="min-[900px]:col-span-7">
-            <nav aria-label="Path" className="inline-flex flex-wrap items-center gap-x-2 bg-ink px-3 py-1.5 font-mono text-[12px] text-white" style={{ rotate: "-1.5deg" }}>
-              <Link href="/" className={`${crumb} text-green`}>
-                aryan
-              </Link>
-              <span aria-hidden>/</span>
-              <Link href="/#work" className={crumb}>
-                projects
-              </Link>
-              <span aria-hidden>/</span>
-              <Link href={`/?cd=projects/${dir}#work`} className={crumb}>
-                {dir}
-              </Link>
-              <span aria-hidden>/</span>
-              <span aria-current="page" className="bg-green px-1 text-ink">
-                {p.slug}
-              </span>
-            </nav>
-            <h1 className="font-display mt-6 text-[clamp(64px,8.4vw,124px)] leading-[0.9] font-extrabold tracking-[-0.055em] break-words">
-              {p.title}
-              <Dot />
-            </h1>
-            <p
-              className="postit paint-yellow font-display mt-8 max-w-[480px] px-5 pt-6 pb-5 text-[18px] leading-[1.4] font-semibold"
-              style={tilt(-1)}
-            >
-              {p.oneLiner}
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              {p.live && (
-                <a href={p.live} target="_blank" rel="noopener noreferrer" className="btn paint-green">
-                  {copy.project.live}
-                </a>
-              )}
-              <a href={p.code ?? site.links.github} target="_blank" rel="noopener noreferrer" className="btn bg-ink text-white">
-                {copy.project.code}
-              </a>
-            </div>
-          </div>
-          <aside aria-label="Fun facts" className="hidden min-h-[360px] pt-10 min-[900px]:col-span-5 min-[900px]:flex min-[900px]:justify-center">
-            <Facts facts={p.facts} />
-          </aside>
-        </header>
-
-        <div className="wrap mt-16 md:mt-24">
-          <ScreenFrame project={p} />
-        </div>
-
-        {sections.length > 0 && (
-          <div className="wrap mt-16 md:mt-24">
-            <ProgressLine items={sections.map(({ id, title }) => ({ id, title }))} />
-            <div className="mt-12 flex flex-col gap-16 md:mt-16 md:gap-24">
-              {sections.map((s) => (
-                <section key={s.id} id={s.id} aria-labelledby={`${s.id}-h`} className="grid scroll-mt-28 gap-8 md:scroll-mt-52 md:grid-cols-[280px_1fr] md:gap-10">
-                  <h2
-                    id={`${s.id}-h`}
-                    className={`postit paint-${headPaint[s.id]} font-display self-start justify-self-start px-5 pt-5 pb-4 text-[32px] leading-none font-extrabold tracking-[-0.04em] md:text-[34px]`}
-                    style={tilt(headTilt[s.id])}
-                  >
-                    {s.title}
-                  </h2>
-                  {s.body && <p className="max-w-[620px] pt-2 text-[17px] leading-[1.6]">{s.body}</p>}
-                  {s.id === "built" && s.list && (
-                    <ul className="flex max-w-[640px] flex-col gap-4">
-                      {s.list.map((l, n) => (
-                        <li
-                          key={l}
-                          className={`card tilt paint-white flex gap-3 px-4 py-3 text-[15px] leading-[1.5] ${builtNudge[n % builtNudge.length]}`}
-                          style={tilt(builtTilt[n % builtTilt.length])}
-                        >
-                          <span aria-hidden className="font-mono font-semibold text-green-deep">
-                            +
-                          </span>
-                          {l}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {s.id === "results" && s.list && (
-                    <ul className="card tilt paint-green flex max-w-[640px] flex-col gap-2 self-start px-5 py-4" style={tilt(-0.6)}>
-                      {s.list.map((l) => (
-                        <li key={l} className="font-display text-[20px] leading-[1.3] font-bold tracking-[-0.02em]">
-                          {l}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <nav aria-label="More projects" className="wrap mt-20 grid gap-6 md:mt-28 md:grid-cols-2">
-          <Link href={`/work/${prev.slug}`} className="card tilt lift straighten paint-coral block px-5 py-4" style={tilt(-0.8)}>
-            <span className="label block font-semibold">{copy.project.previous}</span>
-            <span className="font-display mt-1 block text-[28px] leading-[1.1] font-extrabold tracking-[-0.03em]">{prev.title}</span>
-          </Link>
-          <Link href={`/work/${next.slug}`} className="card tilt lift straighten paint-green block px-5 py-4 text-right" style={tilt(0.8)}>
-            <span className="label block font-semibold">{copy.project.next}</span>
-            <span className="font-display mt-1 block text-[28px] leading-[1.1] font-extrabold tracking-[-0.03em]">{next.title}</span>
-          </Link>
-        </nav>
-
+      <section className="hero hero-project" aria-labelledby="p-h">
         <div className="wrap">
-          <ContactSection />
+          <nav aria-label="Path" className="path crumbs">
+            <Link href="/">~</Link>/<Link href="/#work">work</Link>/<Link href={`/?cd=projects/${dir}#work`}>{dir}</Link>/
+            <span aria-current="page">{p.slug}</span>
+            <CopyPath path={`~/work/${dir}/${p.slug}`} label="copy" className="crumbs-copy" />
+          </nav>
+          <h1 id="p-h" className="display">
+            {p.title}
+          </h1>
+          <p className="hero-lede">{p.oneLiner}</p>
+          <div className="actions">
+            {p.live && (
+              <a href={p.live} {...ext} className="btn btn-ink">
+                {copy.project.live} <Arrow />
+              </a>
+            )}
+            {p.code !== false && (
+              <a href={p.code ?? site.links.github} {...ext} className={p.live ? "btn" : "btn btn-ink"}>
+                {copy.project.code} <Arrow />
+              </a>
+            )}
+          </div>
         </div>
-        <Ticker a={copy.tickers.footer[0]} b={projects.map((x) => x.title.toUpperCase()).join(" ✶ ")} />
-      </main>
-      <Footer />
+      </section>
+
+      <section className="sec" aria-label="Figure">
+        <Rule n={1} label="figure" />
+        <div className="wrap p-fig">
+          <Win title={figTitle(p.slug)} className="fig-win-lg">
+            <Figure slug={p.slug} />
+          </Win>
+          <div className="p-side">
+            <Win title={copy.project.spec} className="spec" label="Specification">
+              <dl className="leaders">
+                <div>
+                  <dt>type</dt>
+                  <dd>{copy.kindLabel[p.kind].toLowerCase()}</dd>
+                </div>
+                <div>
+                  <dt>built with</dt>
+                  <dd>{p.stack.join(", ")}</dd>
+                </div>
+                <div>
+                  <dt>index</dt>
+                  <dd>
+                    {pad(i + 1)} of {pad(projects.length)}
+                  </dd>
+                </div>
+                {p.live && (
+                  <div>
+                    <dt>live</dt>
+                    <dd>
+                      <a className="ul" href={p.live} {...ext}>
+                        {new URL(p.live).host}&nbsp;<Arrow size="sm" />
+                      </a>
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt>code</dt>
+                  <dd>
+                    {p.code ? (
+                      <a className="ul" href={p.code} {...ext}>
+                        {new URL(p.code).pathname.split("/")[1]}/<wbr />
+                        {new URL(p.code).pathname.split("/")[2]}&nbsp;<Arrow size="sm" />
+                      </a>
+                    ) : p.code === false ? (
+                      "private repo"
+                    ) : (
+                      "—"
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </Win>
+            {p.facts.length > 0 && (
+              <Win title={copy.project.notes} className="notes" label="Facts">
+                <ul className="ticks">
+                  {shownList(p.facts).map((f) => (
+                    <li key={f}>{f}</li>
+                  ))}
+                </ul>
+              </Win>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {story.length > 0 && (
+        <section className="sec" aria-label="Case">
+          <Rule n={2} label="case" />
+          <div className="wrap">
+            {story.map((s) => (
+              <div key={s.title} className="story-row">
+                <h2 className="h4">{s.title}</h2>
+                {s.text ? (
+                  <p className="story-text">{s.text}</p>
+                ) : (
+                  <ul className="ticks ticks-lg">
+                    {s.list!.map((l) => (
+                      <li key={l}>{l}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <nav className="sec pager-sec" aria-label="More work">
+        <div className="wrap pager">
+          <Link className="pager-link" href={`/work/${prev.slug}`}>
+            <span className="path pager-dir">
+              <Arrow dir="w" size="sm" /> {copy.project.previous}
+            </span>
+            <span className="pager-name">{prev.title}</span>
+          </Link>
+          <Link className="pager-link pager-next" href={`/work/${next.slug}`}>
+            <span className="path pager-dir">
+              {copy.project.next} <Arrow dir="e" size="sm" />
+            </span>
+            <span className="pager-name">{next.title}</span>
+          </Link>
+        </div>
+      </nav>
+
+      <ContactSection n={3} />
     </>
   );
 }

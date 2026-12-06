@@ -61,9 +61,10 @@ interface FsFile extends Base {
 }
 export type FsNode = FsDir | FsFile;
 
-export const kindDir: Record<Kind, string> = { product: "products", game: "games", other: "other" };
+export const kindDir: Record<Kind, string> = { product: "products", freelance: "freelance", game: "games", other: "other" };
 const kindDesc: Record<Kind, string> = {
   product: "products and tools in use",
+  freelance: "client work",
   game: "games",
   other: "other projects",
 };
@@ -143,7 +144,7 @@ function buildFs(): FsDir {
       dir([], "education", "MCA · NMIMS · BSc CS · Mithibai", (p) =>
         education.map((e) => file(p, e.file, titleOf(e.ref), () => changeLines(e.ref))),
       ),
-      dir([], "projects", "products · games · other", (pp) =>
+      dir([], "projects", "products · freelance · games · other", (pp) =>
         (Object.keys(kindDir) as Kind[]).map((k) =>
           dir(pp, kindDir[k], kindDesc[k], (p) =>
             projects
@@ -495,6 +496,39 @@ function suggestionsFor(cmd: string, cwd: string[]): string[] {
   }
 }
 
+// ---------- pasted paths ----------
+
+/**
+ * A bare path (the site's copyable labels like ~/stack.md, ~/work/sitback, ~/stack/flutter) opens it:
+ * folders cd, projects open, files cat. ~/work/... and ~/stack/<tool> mirror the page, not the filesystem.
+ */
+function goPath(raw: string, state: State): Out {
+  const at = (cmd: string, args: string[]) => commands[cmd]({ args, raw: `${cmd} ${args.join(" ")}`, state });
+  const parts = raw.replace(/^~?\/?/, "").toLowerCase().split("/").filter(Boolean);
+  const [top, ...rest] = parts;
+  if (top === "work") {
+    const last = rest[rest.length - 1];
+    if (!last) return at("open", ["work"]);
+    if (last === "featured") return { effects: [{ type: "url", href: "/#featured" }] };
+    if (findProject(last)) return at("open", [last]);
+    const kind = (Object.keys(kindDir) as Kind[]).find((k) => kindDir[k] === last);
+    if (kind) return at("cd", [`~/projects/${kindDir[kind]}`]);
+  }
+  if (top === "stack" && rest.length === 1) {
+    const d = dailyDrivers.find((x) => x.pkg === rest[0]);
+    if (d)
+      return {
+        lines: [line(seg(`${d.key}  `, "prompt"), seg(d.name), seg(`  ${d.use}`, "muted"))],
+        suggestions: ["cat stack.md", "ls", "contact"],
+      };
+  }
+  if (top === "404") return { lines: [line(seg("404: the page was lost, the shell wasn't.", "muted"))], suggestions: ["ls", "cd projects", "help"] };
+  const node = resolve([], parts.join("/"));
+  if (!node) return err(`zsh: no such file or directory: ${raw}`);
+  if (node.type === "dir") return at("cd", [pathStr(node.path)]);
+  return node.project ? at("open", [node.project.slug]) : at("cat", [pathStr(node.path)]);
+}
+
 // ---------- entry points ----------
 
 export function run(input: string, state: State): Result {
@@ -502,6 +536,11 @@ export function run(input: string, state: State): Result {
   const [name = "", ...args] = raw.split(/\s+/);
   const cmd = name.toLowerCase();
   if (!cmd) return { lines: [], cwd: state.cwd, suggestions: dirSuggestions(state.cwd), effects: [] };
+  if (cmd.startsWith("~") || cmd.startsWith("/")) {
+    const out = goPath(name, state);
+    const cwd = out.cwd ?? state.cwd;
+    return { lines: out.lines ?? [], cwd, effects: out.effects ?? [], suggestions: (out.suggestions ?? dirSuggestions(cwd)).slice(0, 4) };
+  }
 
   const aliases: Record<string, string> = { ll: "ls", la: "ls", dir: "ls", cls: "clear", logout: "exit", quit: "exit" };
   const handler = commands[aliases[cmd] ?? cmd];

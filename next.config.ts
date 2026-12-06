@@ -8,6 +8,13 @@ const nextConfig: NextConfig = {
     agentFeedback: true,
   },
   cacheComponents: true,
+  // Release Manager was renamed SprintOps; keep old links working.
+  async redirects() {
+    return [
+      { source: "/work/release-manager", destination: "/work/sprintops", permanent: true },
+      { source: "/work/pdf-listener", destination: "/work/accha-sunno", permanent: true },
+    ];
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {

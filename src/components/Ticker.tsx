@@ -1,22 +1,22 @@
-/** Two full-bleed bands crossing each other: black band (green text) and yellow band (ink text). Decorative. */
+/** The ticker, flattened: one straight ink band with accent separators and a dashed accent rail under it. Decorative. */
 export function Ticker({ a, b }: { a: string; b: string }) {
-  const band = (text: string, reverse: boolean) => {
-    const run = Array(6).fill(`${text} ✶ `).join("");
-    return (
-      <div className={`ticker-track ${reverse ? "reverse" : ""}`}>
-        <span className="pr-0 whitespace-pre">{run}</span>
-        <span className="pr-0 whitespace-pre">{run}</span>
-      </div>
-    );
-  };
+  const words = `${a} ✶ ${b}`.split("✶").map((w) => w.trim()).filter(Boolean);
+  const run = (k: number) => (
+    <span key={k} className="tape-run">
+      {words.map((w, i) => (
+        <span key={i}>
+          {w}
+          <i>✶</i>
+        </span>
+      ))}
+    </span>
+  );
   return (
-    <div aria-hidden className="relative my-12 h-[110px] overflow-hidden md:my-20">
-      <div className="absolute top-[26px] -left-[5%] w-[110%] -rotate-[1.4deg] bg-ink py-2.5 font-mono text-[12px] font-semibold tracking-[0.04em] text-green md:text-[13px]">
-        {band(a, false)}
+    <div aria-hidden className="tape">
+      <div className="tape-band">
+        <div className="tape-track">{[run(0), run(1)]}</div>
       </div>
-      <div className="absolute top-[42px] -left-[5%] w-[110%] rotate-[1.3deg] border-y-2 border-ink bg-yellow py-2 font-mono text-[12px] font-semibold tracking-[0.04em] text-ink md:text-[13px]">
-        {band(b, true)}
-      </div>
+      <div className="tape-rail" />
     </div>
   );
 }

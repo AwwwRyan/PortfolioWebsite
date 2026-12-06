@@ -24,18 +24,18 @@ export function ContactForm({ email }: { email: string }) {
   if (state.status === "success")
     return (
       <div role="status">
-        <h3 ref={doneRef} tabIndex={-1} className="font-display text-[28px] font-extrabold tracking-[-0.03em]">
+        <h3 ref={doneRef} tabIndex={-1} className="font-display text-[28px] font-bold tracking-[-0.03em]">
           {f.successTitle}
         </h3>
         <p className="mt-2 text-[16px] leading-[1.5] text-muted">{f.successBody}</p>
       </div>
     );
 
-  const field = (name: Field, label: string, input: (p: Record<string, unknown>) => React.ReactNode, placeholder?: string) => {
+  const field = (name: Field, label: string, input: (p: Record<string, unknown>) => React.ReactNode, placeholder?: string, grow = false) => {
     const err = state.errors[name];
     return (
-      <div>
-        <label htmlFor={`cf-${name}`} className="label block font-semibold">
+      <div className={grow ? "flex flex-1 flex-col" : undefined}>
+        <label htmlFor={`cf-${name}`} className="label block text-muted">
           {label}
         </label>
         {input({
@@ -47,7 +47,7 @@ export function ContactForm({ email }: { email: string }) {
           "aria-describedby": err ? `cf-${name}-err` : undefined,
           placeholder,
           className:
-            "mt-2 block w-full border-2 border-ink bg-paper px-3 py-2.5 text-[16px] leading-[1.5] text-ink placeholder:text-muted aria-invalid:border-coral",
+            `mt-2 block w-full ${grow ? "min-h-32 flex-1 resize-none" : ""} rounded-[6px] border border-soft bg-paper px-3 py-2.5 text-[16px] leading-[1.5] text-ink transition-colors placeholder:text-muted hover:border-ink focus:border-hl focus:shadow-[0_0_0_1px_var(--hl)] focus:outline-none aria-invalid:border-hl`,
         })}
         {err && (
           <p id={`cf-${name}-err`} className="mt-2 text-[15px] font-semibold">
@@ -59,7 +59,7 @@ export function ContactForm({ email }: { email: string }) {
   };
 
   return (
-    <form action={action} className="flex flex-col gap-5" aria-describedby="cf-status">
+    <form action={action} className="flex flex-1 flex-col gap-5" aria-describedby="cf-status">
       <div className="grid gap-5 sm:grid-cols-2">
         {field("name", f.name, (p) => <input {...p} type="text" required maxLength={LIMITS.name} autoComplete="name" />, f.namePlaceholder)}
         {field(
@@ -77,7 +77,7 @@ export function ContactForm({ email }: { email: string }) {
           minLength={LIMITS.minMessage}
           maxLength={LIMITS.message}
         />
-      ), f.messagePlaceholder)}
+      ), f.messagePlaceholder, true)}
 
       {/* spam traps: hidden from people and assistive tech */}
       <div aria-hidden className="absolute -left-[9999px] h-px w-px overflow-hidden">
@@ -88,19 +88,19 @@ export function ContactForm({ email }: { email: string }) {
       </div>
       <input ref={startRef} type="hidden" name="t" />
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <button type="submit" disabled={pending} className="btn paint-green disabled:opacity-60">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-soft pt-5">
+        <button type="submit" disabled={pending} className="btn btn-ink disabled:opacity-60">
           {pending ? f.sending : f.send}
         </button>
-        <p className="text-[15px] text-muted">{f.privacy}</p>
+        <p className="text-[14px] text-muted">{f.privacy}</p>
       </div>
 
-      <p id="cf-status" role="status" aria-live="polite" className="text-[15px] leading-[1.5]">
+      <p id="cf-status" role="status" aria-live="polite" className="text-[15px] leading-[1.5] empty:-mt-5">
         {state.status === "error" && state.message}
         {state.status === "error" && state.message === f.failed && (
           <>
             {" "}
-            <a href={`mailto:${email}`} className="font-semibold underline decoration-green-deep decoration-2 underline-offset-4">
+            <a href={`mailto:${email}`} className="ul font-semibold">
               {email}
             </a>
           </>
