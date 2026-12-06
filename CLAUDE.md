@@ -176,7 +176,7 @@ Window chrome: three squares (close coral, minimize, maximize), `aryan — zsh`,
   keyboard and by click. Visible focus ring: 2px `--hl`, offset 2px.
 - Everything in the terminal also exists as real HTML on the page or on `/work/[slug]` — search engines and screen
   readers get the full content without using the terminal.
-- Metadata per page; Open Graph image `app/opengraph-image.tsx` (the home hero in Night: `[as]`, name, role, intro, the terminal's first screen from the engine; fonts fetched at
+- Metadata per page; Open Graph image `app/opengraph-image.tsx` (Night: the footer's pixel `[as]` bleeding off the right, name, intro, role + site host; `[as]` from `app/fonts/GeistPixel-mark.ttf`, other fonts fetched at
   build, default font if offline). Its URL comes from `siteUrl` (`site.domain`, else `SITE_URL`, else Vercel's production URL),
   so link previews only work once that is the public address. `sitemap.xml`, `robots.txt`, JSON-LD `Person`.
 - Contrast AA minimum everywhere, including muted text on paper and terminal muted on pane.
